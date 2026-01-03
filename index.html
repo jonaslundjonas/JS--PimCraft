@@ -250,8 +250,8 @@
         <div id="instructions">
             <div id="gameTitle">PimCraft</div>
             <p>CLICK TO PLAY</p>
-            <p>WASD to Move | SPACE to Jump / Ascend</p>
-            <p>F to Fly | SHIFT to Descend</p>
+            <p>WASD to Move | R to Jump</p>
+            <p>F to Fly | E to Ascend | Q to Descend</p>
             <p>Left Click: Mine / Attack</p>
             <p>Right Click: Place Block</p>
             <p style="color:#ff8888">HUNT BUNNIES (Attack)</p>
@@ -372,7 +372,7 @@
         // worldData: key -> { type: string } (Logic)
         const worldData = new Map(); 
 
-        // chunks: key -> { meshes: [], lights: [] } (Visuals)
+        // chunks: key -> { meshes: [], lights: [], keys: Set } (Visuals + Tracked Data)
         const chunks = new Map();
 
         let currentChunk = { x: -999, z: -999 };
@@ -473,6 +473,7 @@
             // 2. Clear Data
             worldData.clear();
             activeLights.clear();
+            chunkLoadQueue.length = 0; // Clear pending chunks
             particles.length = 0; 
             bunnies = [];
             hotdogs = [];
@@ -631,6 +632,15 @@
         function createParticles(pos, color) {
             const particleCount = 5; 
             const material = new THREE.MeshBasicMaterial({ color: color });
+
+            // Optimization: Limit total particles to prevent GC overload
+            if (particles.length > 100) {
+                 const diff = particles.length - 100;
+                 for(let i=0; i<diff; i++) {
+                     const p = particles.shift();
+                     scene.remove(p.mesh);
+                 }
+            }
 
             for (let i = 0; i < particleCount; i++) {
                 const mesh = new THREE.Mesh(sharedParticleGeometry, material);
@@ -1336,23 +1346,26 @@
                 });
             }
 
-            // Clear World Data for this chunk (Only 0-15 internal blocks)
-            const startX = chunk.x * CHUNK_SIZE;
-            const startZ = chunk.z * CHUNK_SIZE;
-
-            for(let x = startX; x < startX + CHUNK_SIZE; x++) {
-                for(let z = startZ; z < startZ + CHUNK_SIZE; z++) {
-                     // Check depth range
-                     for(let y = -WORLD_DEPTH; y <= 50; y++) {
-                         const key = getBlockKey(x,y,z);
-                         if (worldData.has(key)) {
-                             const d = worldData.get(key);
-                             if (d.type === 'glowstone') {
-                                 activeLights.delete(key);
-                             }
-                             worldData.delete(key);
+            // Optimization: Fast World Data Cleanup using Set
+            if (chunk.keys) {
+                for(const key of chunk.keys) {
+                    if (worldData.has(key)) {
+                        const d = worldData.get(key);
+                        if (d.type === 'glowstone') activeLights.delete(key);
+                        worldData.delete(key);
+                    }
+                }
+            } else {
+                 // Fallback (should not happen with new chunks)
+                const startX = chunk.x * CHUNK_SIZE;
+                const startZ = chunk.z * CHUNK_SIZE;
+                for(let x = startX; x < startX + CHUNK_SIZE; x++) {
+                    for(let z = startZ; z < startZ + CHUNK_SIZE; z++) {
+                         for(let y = -WORLD_DEPTH; y <= 50; y++) {
+                             const key = getBlockKey(x,y,z);
+                             if (worldData.has(key)) worldData.delete(key);
                          }
-                     }
+                    }
                 }
             }
         }
@@ -1373,6 +1386,7 @@
             const batch = {};
             const lights = [];
             const mods = chunkMods.get(chunkKey);
+            const addedKeys = new Set(); // Track keys for fast disposal
 
             const isInsideChunk = (x, z) => {
                 return x >= startX && x < startX + CHUNK_SIZE && z >= startZ && z < startZ + CHUNK_SIZE;
@@ -1436,6 +1450,7 @@
                         }
 
                         worldData.set(blockKey, { type });
+                        addedKeys.add(blockKey);
 
                         if (exposed) {
                             addToBatch(type, x, y, z);
@@ -1482,6 +1497,7 @@
                             // which is fine.
                             if (!worldData.has(k)) {
                                 worldData.set(k, { type });
+                                addedKeys.add(k);
                             }
                             addToBatch(type, bx, by, bz);
                         };
@@ -1514,6 +1530,7 @@
                          if (isInsideChunk(bx, bz)) {
                              addToBatch(type, bx, by, bz);
                              worldData.set(key, { type });
+                             addedKeys.add(key);
                              if (type === 'glowstone') activeLights.add(key);
                          }
                     }
@@ -1565,7 +1582,8 @@
                 x: cx,
                 z: cz,
                 meshes: createdMeshes,
-                lights: lights
+                lights: lights,
+                keys: addedKeys
             });
         }
 
@@ -1706,14 +1724,14 @@
                 case 'ArrowLeft': case 'KeyA': moveLeft = true; break;
                 case 'ArrowDown': case 'KeyS': moveBackward = true; break;
                 case 'ArrowRight': case 'KeyD': moveRight = true; break;
-                case 'Space': 
+                case 'KeyR':
                     if (!isFlying && canJump) { 
                         velocity.y = PLAYER_JUMP; 
                         canJump = false; 
                     }
-                    moveUp = true; 
                     break;
-                case 'ShiftLeft': case 'ShiftRight': moveDown = true; break;
+                case 'KeyE': moveUp = true; break;
+                case 'KeyQ': moveDown = true; break;
                 case 'KeyF': toggleFlying(); break; // Re-enabled!
             }
             
@@ -1729,8 +1747,8 @@
                 case 'ArrowLeft': case 'KeyA': moveLeft = false; break;
                 case 'ArrowDown': case 'KeyS': moveBackward = false; break;
                 case 'ArrowRight': case 'KeyD': moveRight = false; break;
-                case 'Space': moveUp = false; break;
-                case 'ShiftLeft': case 'ShiftRight': moveDown = false; break;
+                case 'KeyE': moveUp = false; break;
+                case 'KeyQ': moveDown = false; break;
             }
         }
 
