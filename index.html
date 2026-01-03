@@ -319,6 +319,9 @@
         // New: Track active glowstones for mob AI
         const activeLights = new Set(); 
 
+        // Optimization: Chunk Loading Queue
+        const chunkLoadQueue = [];
+
         let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
         let moveUp = false, moveDown = false;
         let canJump = false, isFlying = false;
@@ -1323,7 +1326,6 @@
             if (chunk.meshes) {
                 chunk.meshes.forEach(mesh => {
                     if (mesh.parent) mesh.parent.remove(mesh);
-                    // mesh.geometry.dispose(); // DO NOT DISPOSE SHARED GEOMETRY
                 });
             }
             // Remove Lights
@@ -1333,28 +1335,17 @@
                     light.dispose && light.dispose();
                 });
             }
-            // Clear World Data for this chunk
-            // Since we don't track which keys belong to this chunk in worldData efficiently, we iterate the bounds
-            const cx = chunk.x;
-            const cz = chunk.z;
-            const startX = cx * CHUNK_SIZE;
-            const startZ = cz * CHUNK_SIZE;
-            // Iterate all columns in chunk
+
+            // Clear World Data for this chunk (Only 0-15 internal blocks)
+            const startX = chunk.x * CHUNK_SIZE;
+            const startZ = chunk.z * CHUNK_SIZE;
+
             for(let x = startX; x < startX + CHUNK_SIZE; x++) {
                 for(let z = startZ; z < startZ + CHUNK_SIZE; z++) {
-                     // We need to clean up keys. We can't iterate Y easily without known bounds.
-                     // However, we only need to clean up IF we are planning to re-generate them or leave them empty.
-                     // If we are just disposing, we should remove from worldData.
-                     // BUT, finding all Ys is hard.
-                     // Solution: when we build the chunk, we can store the keys we added?
-                     // Or just iterate from -WORLD_DEPTH to +50?
-                     // Iterating 50+50 = 100 blocks * 256 columns = 25600 checks. Fast enough.
+                     // Check depth range
                      for(let y = -WORLD_DEPTH; y <= 50; y++) {
                          const key = getBlockKey(x,y,z);
-                         // Note: We need to be careful not to delete data if we are just "refreshing" and about to re-add.
-                         // But refreshChunk clears everything anyway.
                          if (worldData.has(key)) {
-                             // Check if it belongs to this chunk (it does by coord math)
                              const d = worldData.get(key);
                              if (d.type === 'glowstone') {
                                  activeLights.delete(key);
@@ -1368,7 +1359,8 @@
 
         function rebuildChunk(cx, cz) {
             const chunkKey = `${cx},${cz}`;
-            
+
+            // If we are rebuilding, remove old one first
             if (chunks.has(chunkKey)) {
                 disposeChunk(chunks.get(chunkKey));
                 chunks.delete(chunkKey);
@@ -1377,9 +1369,14 @@
             const startX = cx * CHUNK_SIZE;
             const startZ = cz * CHUNK_SIZE;
             
+            // Batch uses flat arrays [x,y,z, x,y,z] to reduce GC
             const batch = {};
             const lights = [];
             const mods = chunkMods.get(chunkKey);
+
+            const isInsideChunk = (x, z) => {
+                return x >= startX && x < startX + CHUNK_SIZE && z >= startZ && z < startZ + CHUNK_SIZE;
+            };
 
             const isTransparent = (nx, ny, nz) => {
                 const nCk = getChunkKeyFromCoords(nx, nz);
@@ -1397,104 +1394,104 @@
                 return false; 
             };
 
-            const isInsideChunk = (x, z) => {
-                return x >= startX && x < startX + CHUNK_SIZE && z >= startZ && z < startZ + CHUNK_SIZE;
+            // Helper to add to batch
+            const addToBatch = (type, bx, by, bz) => {
+                if (!batch[type]) batch[type] = [];
+                batch[type].push(bx, by, bz);
             };
 
-            // Scan Chunk Volume with padding for trees
-            for (let x = startX - 2; x < startX + CHUNK_SIZE + 2; x++) {
-                for (let z = startZ - 2; z < startZ + CHUNK_SIZE + 2; z++) {
+            // 1. Core Terrain Generation (0..15)
+            // Strictly populates worldData for this chunk
+            for (let x = startX; x < startX + CHUNK_SIZE; x++) {
+                for (let z = startZ; z < startZ + CHUNK_SIZE; z++) {
                     const h = getTerrainHeight(x, z);
-                    const inBounds = isInsideChunk(x, z);
                     
-                    // Terrain Generation (Only if in bounds)
-                    if (inBounds) {
-                        for (let y = h; y >= -WORLD_DEPTH; y--) {
-                            const blockKey = `${x},${y},${z}`;
-                            let type = 'stone';
+                    for (let y = h; y >= -WORLD_DEPTH; y--) {
+                        const blockKey = `${x},${y},${z}`;
+                        let type = 'stone';
 
-                            if (y === h) type = 'grass';
-                            else if (y > h - 4) type = 'dirt';
-                            else if (y < -30 && Math.random() < 0.05) type = 'stone_black';
-                            else if (y < -10 && Math.random() < 0.05) type = 'stone_dark';
+                        if (y === h) type = 'grass';
+                        else if (y > h - 4) type = 'dirt';
+                        else if (y < -30 && Math.random() < 0.05) type = 'stone_black';
+                        else if (y < -10 && Math.random() < 0.05) type = 'stone_dark';
 
-                            if (mods && mods.has(blockKey)) {
-                                type = mods.get(blockKey);
-                            }
+                        if (mods && mods.has(blockKey)) {
+                            type = mods.get(blockKey);
+                        }
 
-                            if (type === 'air') continue;
+                        if (type === 'air') continue;
 
-                            let exposed = false;
-                            if (mods && mods.has(blockKey)) exposed = true;
+                        let exposed = false;
+                        if (mods && mods.has(blockKey)) exposed = true;
+                        else {
+                            if (y === h) exposed = true;
                             else {
-                                if (y === h) exposed = true;
-                                else {
-                                    if (isTransparent(x+1, y, z)) exposed = true;
+                                if (isTransparent(x+1, y, z)) exposed = true;
                                     else if (isTransparent(x-1, y, z)) exposed = true;
                                     else if (isTransparent(x, y, z+1)) exposed = true;
                                     else if (isTransparent(x, y, z-1)) exposed = true;
                                     else if (isTransparent(x, y+1, z)) exposed = true;
                                     else if (isTransparent(x, y-1, z)) exposed = true;
-                                }
-                            }
-
-                            worldData.set(blockKey, { type });
-
-                            if (exposed) {
-                                if (!batch[type]) batch[type] = [];
-                                batch[type].push({x,y,z});
-                                if (type === 'glowstone') activeLights.add(blockKey);
                             }
                         }
+
+                        worldData.set(blockKey, { type });
+
+                        if (exposed) {
+                            addToBatch(type, x, y, z);
+                            if (type === 'glowstone') activeLights.add(blockKey);
+                        }
                     }
+                }
+            }
 
-                    // Tree Generation (Includes padding)
-                    // Check if tree root exists at (x,z)
-                    // Note: We need to check mods for the tree root position, but the mod might belong to a neighbor chunk.
-                    // Accessing neighbor mods is tricky. For now, we only check mods if in current chunk,
-                    // or rely on default gen.
-                    // To be safe: if out of bounds, we assume no mods prevent tree (unless we want to query global map, which is slow).
-                    // Correct approach: We can check chunkMods for the specific chunk the tree root is in.
+            // 2. Tree Generation (Scan Padding)
+            // We scan a slightly larger area to find trees that might project into this chunk
+            for (let x = startX - 2; x < startX + CHUNK_SIZE + 2; x++) {
+                for (let z = startZ - 2; z < startZ + CHUNK_SIZE + 2; z++) {
+                    // OPTIMIZATION: Only check for trees at h+1
+                    const h = getTerrainHeight(x, z);
+                    const treeY = h + 1;
 
-                    const treeRootChunkKey = getChunkKeyFromCoords(x, z);
+                    // Check Mods for Tree Root
                     let allowTree = true;
-                    const treeKey = `${x},${h+1},${z}`;
-
+                    const treeRootChunkKey = getChunkKeyFromCoords(x, z);
+                    const treeKey = `${x},${treeY},${z}`;
                     if (chunkMods.has(treeRootChunkKey)) {
                         const m = chunkMods.get(treeRootChunkKey);
                         if (m.has(treeKey) && m.get(treeKey) !== 'wood') allowTree = false;
                     }
 
                     if (allowTree && pseudoRandom(x, z) < 0.017) {
-                         const height = 3 + (Math.abs(x * z) % 3);
-                         const treeY = h + 1;
+                        const height = 3 + (Math.abs(x * z) % 3);
 
-                         const check = (bx, by, bz, type) => {
+                        // Check function: Only adds if physically inside THIS chunk
+                        const checkAndAdd = (bx, by, bz, type) => {
+                            if (!isInsideChunk(bx, bz)) return; // Belong to neighbor
+
                             const k = `${bx},${by},${bz}`;
-                            // Check mods for this specific block location
-                            const bCk = getChunkKeyFromCoords(bx, bz);
-                            if (chunkMods.has(bCk)) {
-                                const m = chunkMods.get(bCk);
-                                if (m.has(k) && m.get(k) === 'air') return;
+                            // Mod override check
+                            if (chunkMods.has(chunkKey)) {
+                                const m = chunkMods.get(chunkKey);
+                                // Any user modification at this coordinate overrides procedural tree generation
+                                if (m.has(k)) return;
                             }
 
-                            // If block is in THIS chunk, add to batch
-                            if (isInsideChunk(bx, bz)) {
-                                if (!batch[type]) batch[type] = [];
-                                batch[type].push({x:bx, y:by, z:bz});
-                            }
-                            // Always update worldData (collision)
+                            // It's in our chunk, add it
+                            // Note: We might overwrite terrain worldData here (e.g. tree on top of grass)
+                            // which is fine.
                             if (!worldData.has(k)) {
-                                worldData.set(k, { type: type });
+                                worldData.set(k, { type });
                             }
-                         };
+                            addToBatch(type, bx, by, bz);
+                        };
 
-                        for (let i = 0; i < height; i++) check(x, treeY + i, z, 'wood');
+                        for (let i = 0; i < height; i++) checkAndAdd(x, treeY + i, z, 'wood');
                         for (let lx = -2; lx <= 2; lx++) {
                             for (let ly = 0; ly <= 2; ly++) {
                                 for (let lz = -2; lz <= 2; lz++) {
                                     if (Math.abs(lx) + Math.abs(ly) + Math.abs(lz) > 3) continue;
-                                    check(x + lx, treeY + height - 1 + ly, z + lz, 'leaves');
+                                    checkAndAdd(x + lx, treeY + height - 1 + ly, z + lz, 'leaves');
                                 }
                             }
                         }
@@ -1502,46 +1499,56 @@
                 }
             }
 
-            // Process "Placed Blocks" from mods (Extra pass for sky blocks/etc not connected to terrain)
+            // 3. Process "Placed Blocks" from mods (Extra pass for sky blocks/etc)
             if (mods) {
                 for (const [key, type] of mods) {
                     if (type === 'air') continue;
+                    const [bx, by, bz] = key.split(',').map(Number);
+
+                    // If not already in worldData (avoid dupes from terrain pass)
+                    // Actually, mods override terrain, so we should have handled it in terrain pass?
+                    // Terrain pass handles mods IF y <= h.
+                    // If I place a block in the sky (y > h), terrain pass missed it.
                     if (!worldData.has(key)) {
-                        const [bx, by, bz] = key.split(',').map(Number);
-                        if (isInsideChunk(bx, bz)) {
-                             if (!batch[type]) batch[type] = [];
-                             batch[type].push({x:bx, y:by, z:bz});
+                         // Only process if inside chunk
+                         if (isInsideChunk(bx, bz)) {
+                             addToBatch(type, bx, by, bz);
                              worldData.set(key, { type });
                              if (type === 'glowstone') activeLights.add(key);
-                        }
+                         }
                     }
                 }
             }
 
-            // 3. Create Instanced Meshes
+            // 4. Create Instanced Meshes
             const createdMeshes = [];
             const dummy = new THREE.Object3D();
 
             for (const type in batch) {
-                const positions = batch[type];
-                if (positions.length === 0) continue;
+                const flatList = batch[type]; // [x,y,z, x,y,z...]
+                const count = flatList.length / 3;
+                if (count === 0) continue;
 
                 const mat = materials[type];
-                const mesh = new THREE.InstancedMesh(sharedBlockGeometry, mat, positions.length);
+                const mesh = new THREE.InstancedMesh(sharedBlockGeometry, mat, count);
 
                 // Set Matrices
-                for (let i = 0; i < positions.length; i++) {
-                    const p = positions[i];
-                    dummy.position.set(p.x, p.y, p.z);
+                for (let i = 0; i < count; i++) {
+                    const idx = i * 3;
+                    const x = flatList[idx];
+                    const y = flatList[idx+1];
+                    const z = flatList[idx+2];
+
+                    dummy.position.set(x, y, z);
                     dummy.updateMatrix();
                     mesh.setMatrixAt(i, dummy.matrix);
 
                     // Lights
                     if (type === 'glowstone') {
                         const light = new THREE.PointLight(0xFFFF00, 1, 8);
-                        light.position.set(p.x, p.y, p.z);
+                        light.position.set(x, y, z);
                         lights.push(light);
-                        scene.add(light); // Add directly to scene
+                        scene.add(light);
                     }
                 }
 
@@ -1567,25 +1574,36 @@
             const cx = Math.floor(pos.x / CHUNK_SIZE);
             const cz = Math.floor(pos.z / CHUNK_SIZE);
 
-            if (cx === currentChunk.x && cz === currentChunk.z && chunks.size > 0) return;
+            if (cx === currentChunk.x && cz === currentChunk.z && chunks.size > 0 && chunkLoadQueue.length === 0) return;
 
             currentChunk = { x: cx, z: cz };
             const activeKeys = new Set();
 
+            // Identify needed chunks
             for (let x = cx - RENDER_DISTANCE; x <= cx + RENDER_DISTANCE; x++) {
                 for (let z = cz - RENDER_DISTANCE; z <= cz + RENDER_DISTANCE; z++) {
                     const key = `${x},${z}`;
                     activeKeys.add(key);
+
+                    // If missing and not already queued
                     if (!chunks.has(key)) {
-                        rebuildChunk(x, z);
+                        const inQueue = chunkLoadQueue.find(c => c.x === x && c.z === z);
+                        if (!inQueue) {
+                            chunkLoadQueue.push({x, z, key});
+                        }
                     }
                 }
             }
             
+            // Unload far chunks immediately
             for (const [key, chunk] of chunks) {
                 if (!activeKeys.has(key)) {
                     disposeChunk(chunk);
                     chunks.delete(key);
+
+                    // Also remove from queue if it's there (user moved away before load)
+                    const qIdx = chunkLoadQueue.findIndex(c => c.key === key);
+                    if (qIdx !== -1) chunkLoadQueue.splice(qIdx, 1);
                 }
             }
         }
@@ -1936,6 +1954,27 @@
 
             if (controls.enabled) {
                 updateChunks(); 
+
+                // Process Chunk Queue (One per frame)
+                if (chunkLoadQueue.length > 0) {
+                    // Sort queue by distance to player to load closest first?
+                    // Optional, but good for experience.
+                    // For now, just LIFO or FIFO. FIFO is better for stability.
+                    // Actually, closest is best.
+                    const p = controls.getObject().position;
+                    const pcx = Math.floor(p.x / CHUNK_SIZE);
+                    const pcz = Math.floor(p.z / CHUNK_SIZE);
+
+                    chunkLoadQueue.sort((a, b) => {
+                        const da = (a.x - pcx)**2 + (a.z - pcz)**2;
+                        const db = (b.x - pcx)**2 + (b.z - pcz)**2;
+                        return da - db;
+                    });
+
+                    const next = chunkLoadQueue.shift();
+                    rebuildChunk(next.x, next.z);
+                }
+
                 updateContinuousActions(delta); 
                 skyMesh.position.copy(controls.getObject().position);
                 animatePickaxe(delta);
