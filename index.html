@@ -250,8 +250,8 @@
         <div id="instructions">
             <div id="gameTitle">PimCraft</div>
             <p>CLICK TO PLAY</p>
-            <p>WASD to Move | SPACE to Jump / Ascend</p>
-            <p>F to Fly | SHIFT to Descend</p>
+            <p>WASD to Move | R to Jump</p>
+            <p>F to Fly | E to Ascend | Q to Descend</p>
             <p>Left Click: Mine / Attack</p>
             <p>Right Click: Place Block</p>
             <p style="color:#ff8888">HUNT BUNNIES (Attack)</p>
@@ -319,6 +319,9 @@
         // New: Track active glowstones for mob AI
         const activeLights = new Set(); 
 
+        // Optimization: Chunk Loading Queue
+        const chunkLoadQueue = [];
+
         let moveForward = false, moveBackward = false, moveLeft = false, moveRight = false;
         let moveUp = false, moveDown = false;
         let canJump = false, isFlying = false;
@@ -346,6 +349,12 @@
             'red', 'blue', 'orange', 'purple', 'glowstone'
         ];
         const materials = {};
+        const blockColors = {
+            'grass': 0x5C9E65, 'dirt': 0x6B543E, 'stone': 0x7D7D7D, 'wood': 0x5C4033,
+            'leaves': 0x2D5A27, 'brick': 0xA05040, 'glass': 0xADD8E6, 'stone_dark': 0x555555,
+            'stone_black': 0x222222, 'red': 0xD22B2B, 'blue': 0x0000CD, 'orange': 0xFF8C00,
+            'purple': 0x800080, 'glowstone': 0xFFD700
+        };
         const particles = []; 
         
         // Mobs
@@ -360,9 +369,13 @@
         const sharedParticleGeometry = new THREE.BoxGeometry(0.15, 0.15, 0.15);
 
         // Data Structures
-        const chunks = new Map(); 
+        // worldData: key -> { type: string } (Logic)
         const worldData = new Map(); 
-        let currentChunk = { x: 0, z: 0 };
+
+        // chunks: key -> { meshes: [], lights: [], keys: Set } (Visuals + Tracked Data)
+        const chunks = new Map();
+
+        let currentChunk = { x: -999, z: -999 };
 
         let skyMesh;
         const CLOUD_SPEED = 0.005;
@@ -447,20 +460,20 @@
 
         function resetWorld() {
             // 1. Clear visuals
-            while(blockGroup.children.length > 0){ 
-                blockGroup.remove(blockGroup.children[0]);
+            // Remove chunks
+            for(const chunk of chunks.values()) {
+                disposeChunk(chunk);
             }
-            while(transparentBlockGroup.children.length > 0){
-                transparentBlockGroup.remove(transparentBlockGroup.children[0]);
-            }
+            chunks.clear();
+
             while(mobGroup.children.length > 0){
                 mobGroup.remove(mobGroup.children[0]);
             }
             
             // 2. Clear Data
             worldData.clear();
-            activeLights.clear(); // Clear lights
-            chunks.clear();
+            activeLights.clear();
+            chunkLoadQueue.length = 0; // Clear pending chunks
             particles.length = 0; 
             bunnies = [];
             hotdogs = [];
@@ -529,11 +542,12 @@
 
         function restoreState(data) {
             chunkMods.clear();
-            while(blockGroup.children.length > 0) blockGroup.remove(blockGroup.children[0]);
-            while(transparentBlockGroup.children.length > 0) transparentBlockGroup.remove(transparentBlockGroup.children[0]);
+
+            for(const chunk of chunks.values()) disposeChunk(chunk);
+            chunks.clear();
+
             worldData.clear();
             activeLights.clear();
-            chunks.clear();
             particles.length = 0;
             bunnies = [];
             hotdogs = [];
@@ -618,6 +632,15 @@
         function createParticles(pos, color) {
             const particleCount = 5; 
             const material = new THREE.MeshBasicMaterial({ color: color });
+
+            // Optimization: Limit total particles to prevent GC overload
+            if (particles.length > 100) {
+                 const diff = particles.length - 100;
+                 for(let i=0; i<diff; i++) {
+                     const p = particles.shift();
+                     scene.remove(p.mesh);
+                 }
+            }
 
             for (let i = 0; i < particleCount; i++) {
                 const mesh = new THREE.Mesh(sharedParticleGeometry, material);
@@ -1286,11 +1309,9 @@
             return Math.floor(h1 + h2 + h3);
         }
 
-        // Simple pseudo-random function for tree placement based on coordinates and seed
         function pseudoRandom(x, z) {
             const sx = x + seedOffset.x;
             const sz = z + seedOffset.z;
-            // A simple hashing-like mechanism using sin to get a value between 0 and 1
             let val = Math.sin(sx * 12.9898 + sz * 78.233) * 43758.5453;
             return val - Math.floor(val); 
         }
@@ -1308,71 +1329,68 @@
             chunkMods.get(chunkKey).set(`${x},${y},${z}`, type);
         }
 
-        // --- Core Block Logic ---
-        
-        function createBlock(x, y, z, type, renderNow = true) {
-            const key = getBlockKey(x, y, z);
-            
-            if (worldData.has(key)) {
-                const oldEntry = worldData.get(key);
-                if (oldEntry.mesh && oldEntry.mesh.parent) {
-                    oldEntry.mesh.parent.remove(oldEntry.mesh);
+        // --- Instanced Chunk Logic ---
+
+        function disposeChunk(chunk) {
+            // Remove Meshes
+            if (chunk.meshes) {
+                chunk.meshes.forEach(mesh => {
+                    if (mesh.parent) mesh.parent.remove(mesh);
+                });
+            }
+            // Remove Lights
+            if (chunk.lights) {
+                chunk.lights.forEach(light => {
+                    if(light.parent) light.parent.remove(light);
+                    light.dispose && light.dispose();
+                });
+            }
+
+            // Optimization: Fast World Data Cleanup using Set
+            if (chunk.keys) {
+                for(const key of chunk.keys) {
+                    if (worldData.has(key)) {
+                        const d = worldData.get(key);
+                        if (d.type === 'glowstone') activeLights.delete(key);
+                        worldData.delete(key);
+                    }
                 }
-            }
-
-            const entry = { type: type, mesh: null };
-            worldData.set(key, entry);
-            
-            // NEW: Track glowstone for mob AI
-            if (type === 'glowstone') {
-                activeLights.add(key);
-            }
-
-            if (renderNow) {
-                return renderBlock(x, y, z, entry);
-            }
-            return null;
-        }
-
-        function renderBlock(x, y, z, entry) {
-            if (entry.mesh) return entry.mesh; 
-
-            const mesh = new THREE.Mesh(sharedBlockGeometry, materials[entry.type]);
-            mesh.position.set(x, y, z);
-            
-            if (entry.type === 'glowstone') {
-                const light = new THREE.PointLight(0xFFFF00, 1, 8); 
-                mesh.add(light);
             } else {
-                mesh.castShadow = true;
-                mesh.receiveShadow = true;
+                 // Fallback (should not happen with new chunks)
+                const startX = chunk.x * CHUNK_SIZE;
+                const startZ = chunk.z * CHUNK_SIZE;
+                for(let x = startX; x < startX + CHUNK_SIZE; x++) {
+                    for(let z = startZ; z < startZ + CHUNK_SIZE; z++) {
+                         for(let y = -WORLD_DEPTH; y <= 50; y++) {
+                             const key = getBlockKey(x,y,z);
+                             if (worldData.has(key)) worldData.delete(key);
+                         }
+                    }
+                }
+            }
+        }
+
+        function rebuildChunk(cx, cz) {
+            const chunkKey = `${cx},${cz}`;
+
+            // If we are rebuilding, remove old one first
+            if (chunks.has(chunkKey)) {
+                disposeChunk(chunks.get(chunkKey));
+                chunks.delete(chunkKey);
             }
 
-            if (entry.type === 'glass') transparentBlockGroup.add(mesh);
-            else blockGroup.add(mesh);
-            
-            entry.mesh = mesh;
-            return mesh;
-        }
-
-        function revealNeighbors(x, y, z) {
-            const dirs = [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
-            dirs.forEach(d => {
-                const nx = x + d[0], ny = y + d[1], nz = z + d[2];
-                const entry = getBlockData(nx, ny, nz);
-                if (entry && !entry.mesh) {
-                    renderBlock(nx, ny, nz, entry);
-                }
-            });
-        }
-
-        function generateChunk(cx, cz) {
-            const chunkBlocks = []; 
             const startX = cx * CHUNK_SIZE;
             const startZ = cz * CHUNK_SIZE;
             
-            const chunkKey = `${cx},${cz}`;
+            // Batch uses flat arrays [x,y,z, x,y,z] to reduce GC
+            const batch = {};
+            const lights = [];
             const mods = chunkMods.get(chunkKey);
+            const addedKeys = new Set(); // Track keys for fast disposal
+
+            const isInsideChunk = (x, z) => {
+                return x >= startX && x < startX + CHUNK_SIZE && z >= startZ && z < startZ + CHUNK_SIZE;
+            };
 
             const isTransparent = (nx, ny, nz) => {
                 const nCk = getChunkKeyFromCoords(nx, nz);
@@ -1385,12 +1403,19 @@
                          return false;
                     }
                 }
-                
                 const nh = getTerrainHeight(nx, nz);
                 if (ny > nh) return true; 
                 return false; 
             };
 
+            // Helper to add to batch
+            const addToBatch = (type, bx, by, bz) => {
+                if (!batch[type]) batch[type] = [];
+                batch[type].push(bx, by, bz);
+            };
+
+            // 1. Core Terrain Generation (0..15)
+            // Strictly populates worldData for this chunk
             for (let x = startX; x < startX + CHUNK_SIZE; x++) {
                 for (let z = startZ; z < startZ + CHUNK_SIZE; z++) {
                     const h = getTerrainHeight(x, z);
@@ -1398,10 +1423,10 @@
                     for (let y = h; y >= -WORLD_DEPTH; y--) {
                         const blockKey = `${x},${y},${z}`;
                         let type = 'stone';
-                        
+
                         if (y === h) type = 'grass';
                         else if (y > h - 4) type = 'dirt';
-                        else if (y < -30 && Math.random() < 0.05) type = 'stone_black'; 
+                        else if (y < -30 && Math.random() < 0.05) type = 'stone_black';
                         else if (y < -10 && Math.random() < 0.05) type = 'stone_dark';
 
                         if (mods && mods.has(blockKey)) {
@@ -1411,69 +1436,155 @@
                         if (type === 'air') continue;
 
                         let exposed = false;
-                        if (y === h) exposed = true;
-                        else if (mods && mods.has(blockKey)) exposed = true; 
+                        if (mods && mods.has(blockKey)) exposed = true;
                         else {
-                             if (isTransparent(x+1, y, z)) exposed = true;
-                             else if (isTransparent(x-1, y, z)) exposed = true;
-                             else if (isTransparent(x, y, z+1)) exposed = true;
-                             else if (isTransparent(x, y, z-1)) exposed = true;
-                             else if (isTransparent(x, y+1, z)) exposed = true;
-                             else if (isTransparent(x, y-1, z)) exposed = true;
+                            if (y === h) exposed = true;
+                            else {
+                                if (isTransparent(x+1, y, z)) exposed = true;
+                                    else if (isTransparent(x-1, y, z)) exposed = true;
+                                    else if (isTransparent(x, y, z+1)) exposed = true;
+                                    else if (isTransparent(x, y, z-1)) exposed = true;
+                                    else if (isTransparent(x, y+1, z)) exposed = true;
+                                    else if (isTransparent(x, y-1, z)) exposed = true;
+                            }
                         }
 
-                        const mesh = createBlock(x, y, z, type, exposed);
-                        if (mesh) chunkBlocks.push(mesh);
-                    }
+                        worldData.set(blockKey, { type });
+                        addedKeys.add(blockKey);
 
-                    // Trees
-                    const treeKey = `${x},${h+1},${z}`;
+                        if (exposed) {
+                            addToBatch(type, x, y, z);
+                            if (type === 'glowstone') activeLights.add(blockKey);
+                        }
+                    }
+                }
+            }
+
+            // 2. Tree Generation (Scan Padding)
+            // We scan a slightly larger area to find trees that might project into this chunk
+            for (let x = startX - 2; x < startX + CHUNK_SIZE + 2; x++) {
+                for (let z = startZ - 2; z < startZ + CHUNK_SIZE + 2; z++) {
+                    // OPTIMIZATION: Only check for trees at h+1
+                    const h = getTerrainHeight(x, z);
+                    const treeY = h + 1;
+
+                    // Check Mods for Tree Root
                     let allowTree = true;
-                    if (mods && mods.has(treeKey) && mods.get(treeKey) !== 'wood') allowTree = false;
-
-                    // Use pseudoRandom for more random tree placement
-                    // Reduced density by 15% (from 0.02 down to 0.017)
-                    if (allowTree && pseudoRandom(x, z) < 0.017) {
-                        createTree(x, h + 1, z, mods);
+                    const treeRootChunkKey = getChunkKeyFromCoords(x, z);
+                    const treeKey = `${x},${treeY},${z}`;
+                    if (chunkMods.has(treeRootChunkKey)) {
+                        const m = chunkMods.get(treeRootChunkKey);
+                        if (m.has(treeKey) && m.get(treeKey) !== 'wood') allowTree = false;
                     }
-                }
-            }
-            
-            if (mods) {
-                for (const [blockKey, type] of mods) {
-                    if (type === 'air') continue;
-                    if (!worldData.has(blockKey)) {
-                        const [bx, by, bz] = blockKey.split(',').map(Number);
-                        if (Math.floor(bx/CHUNK_SIZE) === cx && Math.floor(bz/CHUNK_SIZE) === cz) {
-                            const mesh = createBlock(bx, by, bz, type, true);
-                            if (mesh) chunkBlocks.push(mesh);
+
+                    if (allowTree && pseudoRandom(x, z) < 0.017) {
+                        const height = 3 + (Math.abs(x * z) % 3);
+
+                        // Check function: Only adds if physically inside THIS chunk
+                        const checkAndAdd = (bx, by, bz, type) => {
+                            if (!isInsideChunk(bx, bz)) return; // Belong to neighbor
+
+                            const k = `${bx},${by},${bz}`;
+                            // Mod override check
+                            if (chunkMods.has(chunkKey)) {
+                                const m = chunkMods.get(chunkKey);
+                                // Any user modification at this coordinate overrides procedural tree generation
+                                if (m.has(k)) return;
+                            }
+
+                            // It's in our chunk, add it
+                            // Note: We might overwrite terrain worldData here (e.g. tree on top of grass)
+                            // which is fine.
+                            if (!worldData.has(k)) {
+                                worldData.set(k, { type });
+                                addedKeys.add(k);
+                            }
+                            addToBatch(type, bx, by, bz);
+                        };
+
+                        for (let i = 0; i < height; i++) checkAndAdd(x, treeY + i, z, 'wood');
+                        for (let lx = -2; lx <= 2; lx++) {
+                            for (let ly = 0; ly <= 2; ly++) {
+                                for (let lz = -2; lz <= 2; lz++) {
+                                    if (Math.abs(lx) + Math.abs(ly) + Math.abs(lz) > 3) continue;
+                                    checkAndAdd(x + lx, treeY + height - 1 + ly, z + lz, 'leaves');
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            return chunkBlocks;
-        }
+            // 3. Process "Placed Blocks" from mods (Extra pass for sky blocks/etc)
+            if (mods) {
+                for (const [key, type] of mods) {
+                    if (type === 'air') continue;
+                    const [bx, by, bz] = key.split(',').map(Number);
 
-        function createTree(x, y, z, mods) {
-            const check = (bx, by, bz, type) => {
-                const k = `${bx},${by},${bz}`;
-                if (mods && mods.has(k)) {
-                    if (mods.get(k) === 'air') return; 
-                }
-                createBlock(bx, by, bz, type, true);
-            };
-
-            const height = 3 + (Math.abs(x * z) % 3);
-            for (let i = 0; i < height; i++) check(x, y + i, z, 'wood');
-            for (let lx = -2; lx <= 2; lx++) {
-                for (let ly = 0; ly <= 2; ly++) {
-                    for (let lz = -2; lz <= 2; lz++) {
-                        if (Math.abs(lx) + Math.abs(ly) + Math.abs(lz) > 3) continue;
-                        check(x + lx, y + height - 1 + ly, z + lz, 'leaves');
+                    // If not already in worldData (avoid dupes from terrain pass)
+                    // Actually, mods override terrain, so we should have handled it in terrain pass?
+                    // Terrain pass handles mods IF y <= h.
+                    // If I place a block in the sky (y > h), terrain pass missed it.
+                    if (!worldData.has(key)) {
+                         // Only process if inside chunk
+                         if (isInsideChunk(bx, bz)) {
+                             addToBatch(type, bx, by, bz);
+                             worldData.set(key, { type });
+                             addedKeys.add(key);
+                             if (type === 'glowstone') activeLights.add(key);
+                         }
                     }
                 }
             }
+
+            // 4. Create Instanced Meshes
+            const createdMeshes = [];
+            const dummy = new THREE.Object3D();
+
+            for (const type in batch) {
+                const flatList = batch[type]; // [x,y,z, x,y,z...]
+                const count = flatList.length / 3;
+                if (count === 0) continue;
+
+                const mat = materials[type];
+                const mesh = new THREE.InstancedMesh(sharedBlockGeometry, mat, count);
+
+                // Set Matrices
+                for (let i = 0; i < count; i++) {
+                    const idx = i * 3;
+                    const x = flatList[idx];
+                    const y = flatList[idx+1];
+                    const z = flatList[idx+2];
+
+                    dummy.position.set(x, y, z);
+                    dummy.updateMatrix();
+                    mesh.setMatrixAt(i, dummy.matrix);
+
+                    // Lights
+                    if (type === 'glowstone') {
+                        const light = new THREE.PointLight(0xFFFF00, 1, 8);
+                        light.position.set(x, y, z);
+                        lights.push(light);
+                        scene.add(light);
+                    }
+                }
+
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+
+                if (type === 'glass') transparentBlockGroup.add(mesh);
+                else blockGroup.add(mesh);
+
+                createdMeshes.push(mesh);
+            }
+
+            chunks.set(chunkKey, {
+                x: cx,
+                z: cz,
+                meshes: createdMeshes,
+                lights: lights,
+                keys: addedKeys
+            });
         }
 
         function updateChunks() {
@@ -1481,46 +1592,38 @@
             const cx = Math.floor(pos.x / CHUNK_SIZE);
             const cz = Math.floor(pos.z / CHUNK_SIZE);
 
-            if (cx === currentChunk.x && cz === currentChunk.z && chunks.size > 0) return;
+            if (cx === currentChunk.x && cz === currentChunk.z && chunks.size > 0 && chunkLoadQueue.length === 0) return;
 
             currentChunk = { x: cx, z: cz };
             const activeKeys = new Set();
 
+            // Identify needed chunks
             for (let x = cx - RENDER_DISTANCE; x <= cx + RENDER_DISTANCE; x++) {
                 for (let z = cz - RENDER_DISTANCE; z <= cz + RENDER_DISTANCE; z++) {
                     const key = `${x},${z}`;
                     activeKeys.add(key);
+
+                    // If missing and not already queued
                     if (!chunks.has(key)) {
-                        const newBlocks = generateChunk(x, z);
-                        chunks.set(key, newBlocks);
+                        const inQueue = chunkLoadQueue.find(c => c.x === x && c.z === z);
+                        if (!inQueue) {
+                            chunkLoadQueue.push({x, z, key});
+                        }
                     }
                 }
             }
             
-            for (const [key, blocks] of chunks) {
+            // Unload far chunks immediately
+            for (const [key, chunk] of chunks) {
                 if (!activeKeys.has(key)) {
-                    if (Array.isArray(blocks)) {
-                        blocks.forEach(block => {
-                            if (block && block.parent) {
-                                block.parent.remove(block);
-                                const bx = block.position.x;
-                                const by = block.position.y;
-                                const bz = block.position.z;
-                                const k = getBlockKey(bx, by, bz);
-                                // NEW: Check if removing glowstone from unloaded chunk
-                                const data = worldData.get(k);
-                                if (data && data.type === 'glowstone') {
-                                    activeLights.delete(k);
-                                }
-                                worldData.delete(k);
-                            }
-                        });
-                    }
+                    disposeChunk(chunk);
                     chunks.delete(key);
+
+                    // Also remove from queue if it's there (user moved away before load)
+                    const qIdx = chunkLoadQueue.findIndex(c => c.key === key);
+                    if (qIdx !== -1) chunkLoadQueue.splice(qIdx, 1);
                 }
             }
-            
-            // document.getElementById('chunkCount').innerText = chunks.size;
         }
 
         function initToolbar() {
@@ -1621,14 +1724,14 @@
                 case 'ArrowLeft': case 'KeyA': moveLeft = true; break;
                 case 'ArrowDown': case 'KeyS': moveBackward = true; break;
                 case 'ArrowRight': case 'KeyD': moveRight = true; break;
-                case 'Space': 
+                case 'KeyR':
                     if (!isFlying && canJump) { 
                         velocity.y = PLAYER_JUMP; 
                         canJump = false; 
                     }
-                    moveUp = true; 
                     break;
-                case 'ShiftLeft': case 'ShiftRight': moveDown = true; break;
+                case 'KeyE': moveUp = true; break;
+                case 'KeyQ': moveDown = true; break;
                 case 'KeyF': toggleFlying(); break; // Re-enabled!
             }
             
@@ -1644,8 +1747,8 @@
                 case 'ArrowLeft': case 'KeyA': moveLeft = false; break;
                 case 'ArrowDown': case 'KeyS': moveBackward = false; break;
                 case 'ArrowRight': case 'KeyD': moveRight = false; break;
-                case 'Space': moveUp = false; break;
-                case 'ShiftLeft': case 'ShiftRight': moveDown = false; break;
+                case 'KeyE': moveUp = false; break;
+                case 'KeyQ': moveDown = false; break;
             }
         }
 
@@ -1768,50 +1871,72 @@
                 const intersect = intersections[0];
                 if (intersect.distance > 6) return;
 
-                const bx = intersect.object.position.x;
-                const by = intersect.object.position.y;
-                const bz = intersect.object.position.z;
+                // Determine precise integer block position
+                // For mining: push slightly into the block
+                // For placing: push slightly out of the block
+                // But raycast hit is on the surface.
+
+                // Mine logic
+                let mx = intersect.point.x - (intersect.face.normal.x * 0.1);
+                let my = intersect.point.y - (intersect.face.normal.y * 0.1);
+                let mz = intersect.point.z - (intersect.face.normal.z * 0.1);
+
+                let bx = Math.round(mx);
+                let by = Math.round(my);
+                let bz = Math.round(mz);
 
                 if (button === 0) { // Mine
-                    createParticles(intersect.object.position, intersect.object.material.color || intersect.object.material[2].color || 0x888888);
-
-                    const clickedMesh = intersect.object;
-                    if (clickedMesh.parent) {
-                        clickedMesh.parent.remove(clickedMesh);
-                    }
-
+                    // We need to verify what block we hit.
+                    // Raycaster might hit shared geometry, so we must rely on coordinate.
                     const entry = getBlockData(bx, by, bz);
                     if (entry) {
-                        // NEW: Remove from active lights if mining glowstone
-                        if (entry.type === 'glowstone') {
-                            activeLights.delete(getBlockKey(bx, by, bz));
-                        }
-                        
-                        if (entry.mesh && entry.mesh !== clickedMesh && entry.mesh.parent) {
-                             entry.mesh.parent.remove(entry.mesh);
-                        }
-                        worldData.delete(getBlockKey(bx, by, bz)); 
-                        recordModification(bx, by, bz, 'air'); 
-                    }
-                    
-                    revealNeighbors(bx, by, bz);
+                         let color = blockColors[entry.type] || 0x888888;
+                         createParticles(intersect.point, color);
 
+                         // Record Modification
+                         recordModification(bx, by, bz, 'air');
+
+                         // Rebuild Chunks
+                         // We need to identify which chunk this block belongs to
+                         const cx = Math.floor(bx / CHUNK_SIZE);
+                         const cz = Math.floor(bz / CHUNK_SIZE);
+                         rebuildChunk(cx, cz);
+
+                         // Check borders (neighbor chunks might need update)
+                         const lx = bx - cx * CHUNK_SIZE; // Local X
+                         const lz = bz - cz * CHUNK_SIZE; // Local Z
+
+                         if (lx === 0) rebuildChunk(cx - 1, cz);
+                         if (lx === 15) rebuildChunk(cx + 1, cz);
+                         if (lz === 0) rebuildChunk(cx, cz - 1);
+                         if (lz === 15) rebuildChunk(cx, cz + 1);
+                    }
                 } else if (button === 2) { // Build
-                    const hitBlockPos = intersect.object.position.clone();
-                    const newPos = hitBlockPos.add(intersect.face.normal);
+                    // Place logic
+                    const px = Math.round(intersect.point.x + (intersect.face.normal.x * 0.1));
+                    const py = Math.round(intersect.point.y + (intersect.face.normal.y * 0.1));
+                    const pz = Math.round(intersect.point.z + (intersect.face.normal.z * 0.1));
                     
                     const pPos = controls.getObject().position;
-                    if (Math.abs(newPos.x - pPos.x) < 0.6 && Math.abs(newPos.z - pPos.z) < 0.6 && Math.abs(newPos.y - (pPos.y - PLAYER_HEIGHT/2)) < 1.5) {
+                    // Collision check with player
+                    if (Math.abs(px - pPos.x) < 0.6 && Math.abs(pz - pPos.z) < 0.6 && Math.abs(py - (pPos.y - PLAYER_HEIGHT/2)) < 1.5) {
                         return;
                     }
 
-                    const x = Math.round(newPos.x);
-                    const y = Math.round(newPos.y);
-                    const z = Math.round(newPos.z);
-                    
-                    if (!hasBlockData(x, y, z)) {
-                        createBlock(x, y, z, blockTypes[currentBlockIndex], true);
-                        recordModification(x, y, z, blockTypes[currentBlockIndex]); 
+                    if (!hasBlockData(px, py, pz)) {
+                        recordModification(px, py, pz, blockTypes[currentBlockIndex]);
+
+                        const cx = Math.floor(px / CHUNK_SIZE);
+                        const cz = Math.floor(pz / CHUNK_SIZE);
+                        rebuildChunk(cx, cz);
+
+                        const lx = px - cx * CHUNK_SIZE;
+                        const lz = pz - cz * CHUNK_SIZE;
+
+                        if (lx === 0) rebuildChunk(cx - 1, cz);
+                        if (lx === 15) rebuildChunk(cx + 1, cz);
+                        if (lz === 0) rebuildChunk(cx, cz - 1);
+                        if (lz === 15) rebuildChunk(cx, cz + 1);
                     }
                 }
             }
@@ -1847,6 +1972,27 @@
 
             if (controls.enabled) {
                 updateChunks(); 
+
+                // Process Chunk Queue (One per frame)
+                if (chunkLoadQueue.length > 0) {
+                    // Sort queue by distance to player to load closest first?
+                    // Optional, but good for experience.
+                    // For now, just LIFO or FIFO. FIFO is better for stability.
+                    // Actually, closest is best.
+                    const p = controls.getObject().position;
+                    const pcx = Math.floor(p.x / CHUNK_SIZE);
+                    const pcz = Math.floor(p.z / CHUNK_SIZE);
+
+                    chunkLoadQueue.sort((a, b) => {
+                        const da = (a.x - pcx)**2 + (a.z - pcz)**2;
+                        const db = (b.x - pcx)**2 + (b.z - pcz)**2;
+                        return da - db;
+                    });
+
+                    const next = chunkLoadQueue.shift();
+                    rebuildChunk(next.x, next.z);
+                }
+
                 updateContinuousActions(delta); 
                 skyMesh.position.copy(controls.getObject().position);
                 animatePickaxe(delta);
