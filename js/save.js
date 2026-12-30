@@ -1,0 +1,78 @@
+import { ID, blockName, isKnownBlock } from './world/blocks.js';
+import { Terrain, chunkCoord } from './world/terrain.js';
+import { PLAYER } from './config.js';
+
+// Version 2: the original single-file game. Version 3: adds health and noTrees.
+const VERSION = 3;
+
+export function createSave(world, player) {
+    const mods = {};
+    for (const [chunk, edits] of world.edits) {
+        mods[chunk] = [...edits].map(([key, id]) => [key, blockName(id)]);
+    }
+    const eye = player.eye;
+    return {
+        version: VERSION,
+        seed: world.terrain.seed,
+        player: {
+            position: { x: eye.x, y: eye.y, z: eye.z },
+            rotation: { y: player.yawObject.rotation.y, x: player.pitchObject.rotation.x },
+            health: player.health
+        },
+        noTrees: [...world.noTrees],
+        mods
+    };
+}
+
+export function downloadSave(data) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pimcraft-world-${Date.now()}.pimcraft`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function number(value, fallback) { return Number.isFinite(value) ? value : fallback; }
+
+// Checks everything before the running world is touched. Throws if it is not a save.
+export function readSave(text) {
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object' || (!data.seed && !data.mods && !data.player)) {
+        throw new Error('Not a PimCraft world');
+    }
+    if (data.version > VERSION) throw new Error('This world was saved by a newer PimCraft');
+
+    const seed = { x: Math.floor(number(data.seed?.x, 0)), z: Math.floor(number(data.seed?.z, 0)) };
+    const terrain = new Terrain(seed);
+    const edits = new Map();
+    const noTrees = new Set(Array.isArray(data.noTrees) ? data.noTrees.map(String) : []);
+    const legacy = !(data.version >= 3);
+
+    for (const list of Object.values(data.mods || {})) {
+        for (const [key, name] of list) {
+            const [x, y, z] = String(key).split(',').map(Number);
+            if (![x, y, z].every(Number.isInteger) || !isKnownBlock(name)) continue;
+            const chunk = `${chunkCoord(x)},${chunkCoord(z)}`;
+            if (!edits.has(chunk)) edits.set(chunk, new Map());
+            edits.get(chunk).set(`${x},${y},${z}`, ID[name]);
+            // The old game removed a whole tree once its lowest block was changed.
+            if (legacy && name !== 'wood' && terrain.isTree(x, z) && y === terrain.height(x, z) + 1) {
+                noTrees.add(`${x},${z}`);
+            }
+        }
+    }
+
+    const p = data.player;
+    const position = p?.position;
+    const valid = position && [position.x, position.y, position.z].every(Number.isFinite);
+    return {
+        seed, edits, noTrees,
+        player: valid ? {
+            x: position.x, y: position.y - PLAYER.eyeHeight, z: position.z,
+            yaw: number(p.rotation?.y, 0),
+            pitch: number(p.rotation?.x, 0),
+            health: Math.max(1, Math.min(PLAYER.maxHealth, number(p.health, PLAYER.maxHealth)))
+        } : null
+    };
+}
