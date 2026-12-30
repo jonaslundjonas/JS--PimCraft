@@ -1,5 +1,6 @@
 const geometry = new THREE.BoxGeometry(0.15, 0.15, 0.15);
 const PER_BURST = 5;
+const MAX_PARTICLES = 100;
 
 export class Particles {
     constructor(scene) {
@@ -17,6 +18,7 @@ export class Particles {
             this.scene.add(mesh);
             this.list.push({ mesh, life: 1, velocity: new THREE.Vector3(spread(4), Math.random() * 4, spread(4)) });
         }
+        while (this.list.length > MAX_PARTICLES) this.scene.remove(this.list.shift().mesh);
     }
 
     update(dt) {

@@ -97,7 +97,7 @@ export class Player {
         let forward = input.forward, right = input.right;
         const len = Math.hypot(forward, right);
         if (len > 0) { forward /= len; right /= len; }
-        const speed = this.flying ? PLAYER.flySpeed : input.shift ? PLAYER.sprintSpeed : PLAYER.walkSpeed;
+        const speed = this.flying ? PLAYER.flySpeed : input.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed;
         const yaw = this.yawObject.rotation.y;
         const sin = Math.sin(yaw), cos = Math.cos(yaw);
         const wishX = (right * cos - forward * sin) * speed;
@@ -108,10 +108,10 @@ export class Player {
         v.z += (wishZ - v.z) * blend;
 
         if (this.flying) {
-            const wishY = (Number(input.up) - Number(input.shift)) * PLAYER.flyVerticalSpeed;
+            const wishY = (Number(input.ascend) - Number(input.descend)) * PLAYER.flyVerticalSpeed;
             v.y += (wishY - v.y) * blend;
         } else {
-            if (input.up && this.onGround) v.y = PLAYER.jumpVelocity;
+            if (input.jump && this.onGround) v.y = PLAYER.jumpVelocity;
             v.y -= GRAVITY * dt;
         }
 

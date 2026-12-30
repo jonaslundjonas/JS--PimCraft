@@ -141,7 +141,7 @@ class Game {
         // A creature can only be hit when no block is in the way.
         const target = this.mobs.raycast(eye, look, Math.min(REACH.mob, block ? block.distance : Infinity));
         if (target) this.attack(target, look);
-        else if (block) this.mine(block);
+        else if (block) this.mine(block, eye.addScaledVector(look, block.distance));
     }
 
     attack({ mob, point }, look) {
@@ -152,8 +152,8 @@ class Game {
         }
     }
 
-    mine({ x, y, z, id }) {
-        this.particles.burst(new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5), BLOCKS[id].color);
+    mine({ x, y, z, id }, point) {
+        this.particles.burst(point, BLOCKS[id].color);
         this.world.set(x, y, z, AIR);
     }
 

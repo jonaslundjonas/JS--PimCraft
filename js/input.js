@@ -72,6 +72,8 @@ export class Input {
     any(...codes) { return codes.some(c => this.keys.has(c)); }
     get forward() { return Number(this.any('KeyW', 'ArrowUp')) - Number(this.any('KeyS', 'ArrowDown')); }
     get right() { return Number(this.any('KeyD', 'ArrowRight')) - Number(this.any('KeyA', 'ArrowLeft')); }
-    get up() { return this.any('Space'); }
-    get shift() { return this.any('ShiftLeft', 'ShiftRight'); }
+    get jump() { return this.any('KeyR'); }
+    get ascend() { return this.any('KeyE'); }
+    get descend() { return this.any('KeyQ'); }
+    get sprint() { return this.any('ShiftLeft', 'ShiftRight'); }
 }
