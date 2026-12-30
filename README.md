@@ -11,12 +11,18 @@ The game is a web app hosted on GitHub Pages only. Everything it needs is in thi
 |---|---|
 | `js/config.js` | All tuning: speeds, view distance, mob numbers |
 | `js/main.js` | Game loop, mining, building, start/save/load |
-| `js/player.js`, `js/input.js` | Player movement and health, keyboard and mouse |
+| `js/player.js` | Movement, health and boosts |
+| `js/input.js`, `js/gamepad.js` | Keyboard and mouse, game controller |
+| `js/weapons.js`, `js/projectiles.js` | Weapons, and everything that flies |
+| `js/powerups.js` | Power-ups |
+| `js/audio.js` | Sound effects and ambient music, made in the browser |
 | `js/save.js` | World files (reads the old version 2 files too) |
 | `js/world/` | Blocks, textures, terrain, chunks, meshes, collision |
-| `js/entities/` | `mob.js` is the base; `bunny.js`, `hotdog.js`; `spawner.js` |
-| `lib/`, `fonts/` | three.js and the title font, kept in the repo |
+| `js/entities/` | One file per creature. `mob.js` is the base, `spawner.js` decides what appears |
+| `lib/`, `fonts/`, `img/` | three.js, the font and the logo, kept in the repo |
 | `js/ui/` | Health and info panel, menu, toolbar |
 
 **New block:** add a tile and an entry in `js/world/blocks.js`.
 **New creature:** extend `Mob` in a new file, then add it to `KINDS` in `js/entities/spawner.js`.
+**New weapon:** add an entry in `js/weapons.js`.
+**New power-up:** add an entry in `js/powerups.js`.

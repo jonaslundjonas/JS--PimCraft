@@ -1,5 +1,5 @@
 import { PLAYER, GRAVITY, VOID_Y } from './config.js';
-import { boxHitsWorld, moveBody } from './world/physics.js';
+import { boxHitsWorld, moveBody, touchesBlock } from './world/physics.js';
 
 export class Player {
     constructor(scene, camera, world) {
@@ -16,10 +16,13 @@ export class Player {
         this.flying = false;
         this.onGround = false;
         this.hurtTimer = 0;
+        this.boosts = { shield: 0, speed: 0, power: 0 };    // seconds left
         this.stepOffset = 0;                    // smooths the camera when stepping up
         this.onHealth = () => {};               // ('hurt' | 'heal' | 'reset')
         this.onDeath = () => {};
         this.onFlying = () => {};
+        this.onMove = () => {};                 // ('jump' | 'land' | 'bounce' | 'step')
+        this.walked = 0;
     }
 
     get eye() {
@@ -43,6 +46,7 @@ export class Player {
         this.setFlying(false);
         this.health = PLAYER.maxHealth;
         this.hurtTimer = 0;
+        for (const name in this.boosts) this.boosts[name] = 0;
         this.onHealth('reset');
         this.respawn();
     }
@@ -68,8 +72,9 @@ export class Player {
     }
 
     // --- Health: everything that hurts or heals goes through these two ---
-    damage(amount, from = null) {
+    damage(amount, from = null, ignoreShield = false) {
         if (this.hurtTimer > 0 || this.health <= 0) return;
+        if (this.boosts.shield > 0 && !ignoreShield) return;
         this.hurtTimer = PLAYER.hurtCooldown;
         this.health = Math.max(0, this.health - amount);
         if (from) {
@@ -88,21 +93,26 @@ export class Player {
         this.onHealth('heal');
     }
 
+    boost(name, seconds) { this.boosts[name] = Math.max(this.boosts[name], seconds); }
+
     // --- Every frame ---
     update(dt, input) {
         this.hurtTimer = Math.max(0, this.hurtTimer - dt);
+        for (const name in this.boosts) this.boosts[name] = Math.max(0, this.boosts[name] - dt);
         this.setLook(this.yawObject.rotation.y - input.lookX, this.pitchObject.rotation.x - input.lookY);
         input.lookX = input.lookY = 0;
 
         let forward = input.forward, right = input.right;
         const len = Math.hypot(forward, right);
-        if (len > 0) { forward /= len; right /= len; }
-        const speed = this.flying ? PLAYER.flySpeed : input.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed;
+        if (len > 1) { forward /= len; right /= len; }     // a stick pushed halfway walks slowly
+        const ground = this.onGround && !this.flying ? this.world.blockUnder(this.pos) : null;
+        const base = this.flying ? PLAYER.flySpeed : input.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed;
+        const speed = base * (this.boosts.speed > 0 ? PLAYER.speedBoost : 1);
         const yaw = this.yawObject.rotation.y;
         const sin = Math.sin(yaw), cos = Math.cos(yaw);
         const wishX = (right * cos - forward * sin) * speed;
         const wishZ = (-right * sin - forward * cos) * speed;
-        const blend = 1 - Math.exp(-PLAYER.response * dt);
+        const blend = 1 - Math.exp(-(ground?.slippery ? PLAYER.iceResponse : PLAYER.response) * dt);
         const v = this.velocity;
         v.x += (wishX - v.x) * blend;
         v.z += (wishZ - v.z) * blend;
@@ -111,19 +121,37 @@ export class Player {
             const wishY = (Number(input.ascend) - Number(input.descend)) * PLAYER.flyVerticalSpeed;
             v.y += (wishY - v.y) * blend;
         } else {
-            if (input.jump && this.onGround) v.y = PLAYER.jumpVelocity;
+            if (input.jump && this.onGround) {
+                v.y = PLAYER.jumpVelocity;
+                this.onMove('jump');
+            }
             v.y -= GRAVITY * dt;
         }
 
         const canStep = this.onGround && !this.flying && v.y <= 0;
+        const fallSpeed = -v.y;
+        const wasOnGround = this.onGround;
+        const { x: oldX, z: oldZ } = this.pos;
         const moved = moveBody(this.world, this.pos, v, PLAYER.radius, PLAYER.height, dt, canStep ? 1 : 0, canStep);
         this.onGround = moved.ground;
+        if (moved.ground && !this.flying && fallSpeed > 5 && this.world.blockUnder(this.pos)?.bouncy) {
+            v.y = Math.min(24, Math.max(16, fallSpeed * 0.95));
+            this.onGround = false;
+            this.onMove('bounce');
+        } else if (moved.ground && !wasOnGround && fallSpeed > 6) this.onMove('land');
+        if (this.onGround && !this.flying) {
+            this.walked += Math.hypot(this.pos.x - oldX, this.pos.z - oldZ);
+            if (this.walked > 2.6) { this.walked = 0; this.onMove('step'); }
+        }
+        if (touchesBlock(this.world, this.pos, PLAYER.radius, PLAYER.height, b => b.burns)) {
+            this.damage(PLAYER.lavaDamage);
+        }
         this.stepOffset = (this.stepOffset - moved.stepped) * Math.exp(-14 * dt);
 
         if (this.pos.y < VOID_Y) {
             this.respawn();
             this.hurtTimer = 0;
-            this.damage(PLAYER.voidDamage);
+            this.damage(PLAYER.voidDamage, null, true);
         }
         this.syncCamera();
     }

@@ -1,3 +1,5 @@
+import { AIR, BLOCKS } from './blocks.js';
+
 const EPS = 1e-4;
 const MAX_STEP = 0.4;       // never move further than this between checks
 
@@ -8,6 +10,20 @@ export function boxHitsWorld(world, x, y, z, half, height) {
         for (let bz = Math.floor(z - half); bz <= z1; bz++) {
             for (let by = Math.floor(y); by <= y1; by++) {
                 if (world.isSolid(bx, by, bz)) return true;
+            }
+        }
+    }
+    return false;
+}
+
+// True when a body stands on or leans against a block that passes the test.
+export function touchesBlock(world, pos, half, height, test) {
+    const r = half + 0.05;
+    for (let x = Math.floor(pos.x - r); x <= Math.floor(pos.x + r); x++) {
+        for (let z = Math.floor(pos.z - r); z <= Math.floor(pos.z + r); z++) {
+            for (let y = Math.floor(pos.y - 0.05); y <= Math.floor(pos.y + height); y++) {
+                const id = world.get(x, y, z);
+                if (id !== AIR && test(BLOCKS[id])) return true;
             }
         }
     }

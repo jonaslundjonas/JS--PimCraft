@@ -1,5 +1,6 @@
 // To add a block: add one entry here. The toolbar, textures and saves follow.
 // tiles: one name for all faces, or { top, side, bottom }.
+// Optional: light (lamp color), slippery, bouncy, burns.
 export const TILES = {
     grass_top:   { color: '#5C9E65' },
     grass_side:  { color: '#4E804A' },
@@ -15,7 +16,22 @@ export const TILES = {
     blue:        { color: '#0000CD' },
     orange:      { color: '#FF8C00' },
     purple:      { color: '#800080' },
-    glowstone:   { color: '#FFD700', style: 'glow' }
+    glowstone:   { color: '#FFD700', style: 'glow' },
+    planks:      { color: '#B8864B', style: 'planks' },
+    cobble:      { color: '#8A8A8A', style: 'cobble' },
+    sand:        { color: '#E3D08F' },
+    snow:        { color: '#F4F8FF' },
+    ice:         { color: '#9FD8F5', style: 'glass' },
+    marble:      { color: '#E8E4DC', style: 'marble' },
+    gold:        { color: '#F2B90F', style: 'metal' },
+    crystal:     { color: '#40E0FF', style: 'crystal' },
+    lava:        { color: '#FF5A00', style: 'lava' },
+    jelly:       { color: '#FF5FA8', style: 'jelly' },
+    green:       { color: '#2E9E3A' },
+    yellow:      { color: '#F7E12E' },
+    pink:        { color: '#FF8FC0' },
+    cyan:        { color: '#1FC7C7' },
+    white:       { color: '#FFFFFF' }
 };
 
 const DEFINITIONS = [
@@ -32,7 +48,22 @@ const DEFINITIONS = [
     { name: 'blue', tiles: 'blue' },
     { name: 'orange', tiles: 'orange' },
     { name: 'purple', tiles: 'purple' },
-    { name: 'glowstone', tiles: 'glowstone', layer: 'glow' }
+    { name: 'glowstone', tiles: 'glowstone', layer: 'glow', light: 0xFFFF00 },
+    { name: 'planks', tiles: 'planks' },
+    { name: 'cobble', tiles: 'cobble' },
+    { name: 'sand', tiles: 'sand' },
+    { name: 'snow', tiles: 'snow' },
+    { name: 'ice', tiles: 'ice', slippery: true },
+    { name: 'marble', tiles: 'marble' },
+    { name: 'gold', tiles: 'gold' },
+    { name: 'crystal', tiles: 'crystal', layer: 'glow', light: 0x40E0FF },
+    { name: 'lava', tiles: 'lava', layer: 'glow', light: 0xFF6A00, burns: true },
+    { name: 'jelly', tiles: 'jelly', layer: 'glass', bouncy: true },
+    { name: 'green', tiles: 'green' },
+    { name: 'yellow', tiles: 'yellow' },
+    { name: 'pink', tiles: 'pink' },
+    { name: 'cyan', tiles: 'cyan' },
+    { name: 'white', tiles: 'white' }
 ];
 
 export const AIR = 0;
@@ -53,7 +84,11 @@ for (const def of DEFINITIONS) {
         label: label.charAt(0).toUpperCase() + label.slice(1),
         layer: def.layer || 'opaque',
         faces: [side, side, top, bottom, side, side],   // +x -x +y -y +z -z
-        color: TILES[top].color
+        color: TILES[top].color,
+        light: def.light || 0,
+        slippery: !!def.slippery,
+        bouncy: !!def.bouncy,
+        burns: !!def.burns
     });
 }
 

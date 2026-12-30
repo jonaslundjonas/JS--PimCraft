@@ -2,7 +2,7 @@ import { MOBS } from '../config.js';
 import { Mob } from './mob.js';
 
 const STATS = MOBS.hotdog;
-const RUN_SPEED = 6.5;          // faster than walking, slower than sprinting
+const RUN_SPEED = 9.5;          // faster than walking, slower than sprinting
 const SCARE_RANGE = 15;
 
 // Dances until you come close, then runs. Heals you when caught.

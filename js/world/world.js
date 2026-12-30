@@ -1,5 +1,5 @@
 import { CHUNK_SIZE, RENDER_DISTANCE, GLOW_LIGHTS } from '../config.js';
-import { AIR, ID } from './blocks.js';
+import { AIR, BLOCKS, ID } from './blocks.js';
 import { Terrain, chunkCoord } from './terrain.js';
 import { Chunk } from './chunk.js';
 import { buildSection } from './mesher.js';
@@ -66,6 +66,12 @@ export class World {
         const chunk = this.chunkAt(x, z);
         if (chunk) return chunk.get(x, y, z);
         return y <= this.terrain.height(x, z) ? ID.stone : AIR;
+    }
+
+    // The block a body is standing on, or null. Needs pos to be the feet.
+    blockUnder(pos) {
+        const id = this.get(Math.floor(pos.x), Math.floor(pos.y - 0.05), Math.floor(pos.z));
+        return id === AIR ? null : BLOCKS[id];
     }
 
     isSolid(x, y, z) { return this.get(x, y, z) !== AIR; }
@@ -153,7 +159,8 @@ export class World {
     nearestGlow(pos, range) {
         let best = null, bestSq = range * range;
         for (const chunk of this.chunks.values()) {
-            for (const [x, y, z] of chunk.glow.values()) {
+            for (const [x, y, z, id] of chunk.glow.values()) {
+                if (id !== ID.glowstone) continue;      // creatures only love glowstone
                 const dx = x + 0.5 - pos.x, dy = y + 0.5 - pos.y, dz = z + 0.5 - pos.z;
                 const sq = dx * dx + dy * dy + dz * dz;
                 if (sq < bestSq) { bestSq = sq; best = { x: x + 0.5, y: y + 0.5, z: z + 0.5 }; }
@@ -168,15 +175,17 @@ export class World {
         this.lampTimer = 0.25;
         const all = [];
         for (const chunk of this.chunks.values()) {
-            for (const [x, y, z] of chunk.glow.values()) {
-                all.push({ x, y, z, d: (x - pos.x) ** 2 + (y - pos.y) ** 2 + (z - pos.z) ** 2 });
+            for (const [x, y, z, id] of chunk.glow.values()) {
+                all.push({ x, y, z, color: BLOCKS[id].light, d: (x - pos.x) ** 2 + (y - pos.y) ** 2 + (z - pos.z) ** 2 });
             }
         }
         all.sort((a, b) => a.d - b.d);
         this.lamps.forEach((lamp, i) => {
             const g = all[i];
             lamp.intensity = g ? 1 : 0;
-            if (g) lamp.position.set(g.x + 0.5, g.y + 0.5, g.z + 0.5);
+            if (!g) return;
+            lamp.color.setHex(g.color);
+            lamp.position.set(g.x + 0.5, g.y + 0.5, g.z + 0.5);
         });
     }
 

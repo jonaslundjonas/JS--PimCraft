@@ -11,18 +11,21 @@ export const PLAYER = {
     eyeHeight: 1.75,
     height: 1.85,
     radius: 0.3,
-    walkSpeed: 5,
-    sprintSpeed: 8,
-    flySpeed: 20,
-    flyVerticalSpeed: 12,
+    walkSpeed: 7.5,
+    sprintSpeed: 13,
+    flySpeed: 30,
+    flyVerticalSpeed: 16,
     jumpVelocity: 15,
     response: 10,                      // how fast you reach the wanted speed
     maxHealth: 100,
     hurtCooldown: 1,                   // seconds of safety after a hit
-    voidDamage: 20
+    voidDamage: 20,
+    lavaDamage: 10,
+    iceResponse: 1.5,                  // lower is more slippery
+    speedBoost: 1.5
 };
 
-export const REACH = { block: 6, mob: 4 };
+export const REACH = 6;                 // for mining and building
 export const ACTION_DELAY = 0.25;
 export const MOUSE_SENSITIVITY = 0.002;
 
@@ -30,9 +33,26 @@ export const MOBS = {
     climbJump: 8.6,                    // just enough to get up one block
     spawnMin: 28,
     spawnMax: 48,
-    bunny:  { max: 5, spawnPerSecond: 0.6, despawn: 70, health: 3, damage: 10 },
-    hotdog: { max: 2, spawnPerSecond: 0.3, despawn: 90, health: 3, heal: 25 }
+    // after: seconds of play before this creature starts to appear
+    bunny:  { max: 5, after: 0,   spawnPerSecond: 0.6,  despawn: 70, health: 3,  damage: 10 },
+    hotdog: { max: 2, after: 0,   spawnPerSecond: 0.3,  despawn: 90, health: 3,  heal: 25 },
+    slime:  { max: 3, after: 30,  spawnPerSecond: 0.1,  despawn: 80, health: 4,  damage: 8 },
+    chili:  { max: 2, after: 75,  spawnPerSecond: 0.06, despawn: 80, health: 4,  damage: 12 },
+    shadow: { max: 3, after: 130, spawnPerSecond: 0.08, despawn: 80, health: 4,  damage: 12 },
+    golem:  { max: 1, after: 200, spawnPerSecond: 0.04, despawn: 80, health: 16, damage: 25 },
+    king:   { health: 40, damage: 20, despawn: 150, bunniesNeeded: 10 }
 };
+
+export const POWERUPS = {
+    max: 6,
+    spawnEvery: 8,                     // seconds; twice as fast when health is low
+    lowHealth: 40,
+    minDistance: 8,
+    maxDistance: 32,
+    dropChance: 0.35                   // when a creature is defeated
+};
+
+export const GAMEPAD = { deadZone: 0.18, lookSpeed: 3 };
 
 export const GLOW_LIGHTS = 16;         // nearest glowstones that light their surroundings
 export const SHADOW_RANGE = 52;

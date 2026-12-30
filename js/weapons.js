@@ -1,0 +1,99 @@
+// To add a weapon: add one entry. kind decides what it does:
+//   tool   mines blocks and hits one creature
+//   melee  hits one creature
+//   smash  hits every creature around the point of impact
+//   shoot  fires a carrot        throw  lobs a bomb
+// parts: [color, width, height, depth, x, y, z, rotation around z]
+export const WEAPONS = [
+    {
+        label: 'Pickaxe', kind: 'tool', damage: 1, reach: 4, cooldown: 0.25, push: 10, up: 5,
+        parts: [
+            [0x5C4033, 0.04, 0.6, 0.04, 0, 0, 0], [0x888888, 0.4, 0.08, 0.08, 0, 0.3, 0],
+            [0x888888, 0.06, 0.06, 0.08, 0.2, 0.25, 0], [0x888888, 0.06, 0.06, 0.08, -0.2, 0.25, 0]
+        ]
+    },
+    {
+        label: 'Sword', kind: 'melee', damage: 3, reach: 4.5, cooldown: 0.35, push: 9, up: 4,
+        parts: [
+            [0x5C4033, 0.05, 0.18, 0.05, 0, -0.12, 0], [0xF2B90F, 0.24, 0.05, 0.08, 0, 0, 0],
+            [0xD8E4EE, 0.09, 0.6, 0.03, 0, 0.32, 0], [0xFFFFFF, 0.03, 0.56, 0.035, 0, 0.32, 0]
+        ]
+    },
+    {
+        label: 'Hammer', kind: 'smash', damage: 4, reach: 5, radius: 3.5, cooldown: 0.9, push: 15, up: 8,
+        parts: [
+            [0x5C4033, 0.05, 0.7, 0.05, 0, 0, 0], [0x555B66, 0.34, 0.17, 0.17, 0, 0.36, 0],
+            [0xF2B90F, 0.04, 0.19, 0.19, 0.1, 0.36, 0], [0xF2B90F, 0.04, 0.19, 0.19, -0.1, 0.36, 0]
+        ]
+    },
+    {
+        label: 'Carrot Blaster', kind: 'shoot', damage: 2, speed: 32, cooldown: 0.4, push: 6, up: 3,
+        parts: [
+            [0x3F7D3A, 0.1, 0.12, 0.5, 0, 0.08, 0], [0xFF8C00, 0.07, 0.07, 0.2, 0, 0.08, -0.32],
+            [0x5C4033, 0.06, 0.2, 0.08, 0, -0.06, 0.12], [0x2D5A27, 0.05, 0.12, 0.05, 0, 0.2, 0.05]
+        ]
+    },
+    {
+        label: 'Popcorn Bomb', kind: 'throw', damage: 8, speed: 14, cooldown: 1.5, push: 14, up: 8,
+        parts: [
+            [0xD22B2B, 0.2, 0.18, 0.2, 0, 0.05, 0], [0xFFFFFF, 0.06, 0.185, 0.205, 0, 0.05, 0],
+            [0xFFF3B0, 0.22, 0.08, 0.22, 0, 0.17, 0], [0x222222, 0.025, 0.1, 0.025, 0.04, 0.25, 0]
+        ]
+    }
+];
+
+const REST = { x: 0.5, y: -0.4, z: -0.8, ry: -0.2, rz: 0.2 };
+
+// The weapon in the player's hand: which one is chosen, and how it moves.
+export class WeaponRack {
+    constructor(camera, onChange) {
+        this.onChange = onChange;
+        this.index = 0;
+        this.models = WEAPONS.map(weapon => {
+            const group = new THREE.Group();
+            for (const [color, w, h, d, x, y, z] of weapon.parts) {
+                const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+                part.position.set(x, y, z);
+                group.add(part);
+            }
+            camera.add(group);
+            return group;
+        });
+        this.swinging = false;
+        this.timer = 0;
+        this.select(0);
+    }
+
+    get current() { return WEAPONS[this.index]; }
+
+    select(index) {
+        this.index = (index + WEAPONS.length) % WEAPONS.length;
+        this.models.forEach((m, i) => { m.visible = i === this.index; });
+        this.pose(0);
+        this.onChange(this.current);
+    }
+
+    step(by) { this.select(this.index + by); }
+    swing() { this.swinging = true; }
+
+    update(dt, keepSwinging) {
+        if (!this.swinging) return;
+        this.timer += dt * 25 * Math.min(1, 0.25 / this.current.cooldown + 0.3);
+        if (this.timer > Math.PI) {
+            this.timer = 0;
+            this.swinging = keepSwinging && this.current.kind === 'tool';
+        }
+        this.pose(Math.sin(this.timer));
+    }
+
+    pose(s) {
+        const model = this.models[this.index];
+        if (this.current.kind === 'shoot') {            // recoil instead of a swing
+            model.position.set(REST.x - 0.1, REST.y + s * 0.05, REST.z + s * 0.15);
+            model.rotation.set(s * 0.25, 0, 0);
+            return;
+        }
+        model.position.set(REST.x, REST.y - s * 0.2, REST.z - s * 0.4);
+        model.rotation.set(-s * 1.5, REST.ry + s * 0.5, REST.rz);
+    }
+}

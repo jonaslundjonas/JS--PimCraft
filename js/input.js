@@ -1,62 +1,90 @@
 import { MOUSE_SENSITIVITY } from './config.js';
 
-// Keyboard and mouse state. The rest of the game only reads from here.
+const PAD_IDLE = { right: 0, forward: 0, sprint: false, jump: false, ascend: false, descend: false, use: false, place: false };
+
+// Keyboard, mouse and controller state. The rest of the game only reads from here.
 export class Input {
     constructor() {
-        this.enabled = false;           // true while the mouse is captured
+        this.locked = false;            // the mouse is captured
+        this.padPlaying = false;        // playing with a controller, no mouse needed
         this.keys = new Set();
-        this.mine = false;
-        this.place = false;
+        this.pad = { ...PAD_IDLE };
+        this.mouseUse = false;
+        this.mousePlace = false;
         this.lookX = 0;
         this.lookY = 0;
-        this.onAction = () => {};       // 'mine' | 'place', at the moment of the click
         this.onFly = () => {};
         this.onSelect = () => {};       // (index)
         this.onScroll = () => {};       // (+1 | -1)
-        this.onLockChange = () => {};   // (locked)
+        this.onWeapon = () => {};       // (+1 | -1)
+        this.onAudio = () => {};        // ('music' | 'sound')
+        this.onPlaying = () => {};      // (playing)
 
         document.addEventListener('keydown', e => this.keyDown(e));
         document.addEventListener('keyup', e => this.keys.delete(e.code));
         document.addEventListener('mousemove', e => {
-            if (!this.enabled) return;
+            if (!this.locked) return;
             this.lookX += (e.movementX || 0) * MOUSE_SENSITIVITY;
             this.lookY += (e.movementY || 0) * MOUSE_SENSITIVITY;
         });
         document.addEventListener('mousedown', e => {
             if (!this.enabled) return;
-            if (e.button === 0) { this.mine = true; this.onAction('mine'); }
-            if (e.button === 2) { this.place = true; this.onAction('place'); }
+            if (!this.locked) { this.capture(); return; }
+            if (e.button === 0) this.mouseUse = this.clickUse = true;
+            if (e.button === 2) this.mousePlace = this.clickPlace = true;
         });
         document.addEventListener('mouseup', e => {
-            if (e.button === 0) this.mine = false;
-            if (e.button === 2) this.place = false;
+            if (e.button === 0) this.mouseUse = false;
+            if (e.button === 2) this.mousePlace = false;
         });
         document.addEventListener('wheel', e => {
             if (this.enabled && e.deltaY !== 0) this.onScroll(e.deltaY > 0 ? 1 : -1);
         });
         document.addEventListener('contextmenu', e => e.preventDefault());
         document.addEventListener('pointerlockchange', () => {
-            this.enabled = document.pointerLockElement === document.body;
-            this.release();
-            this.onLockChange(this.enabled);
+            const locked = document.pointerLockElement === document.body;
+            if (locked === this.locked) return;
+            this.locked = locked;
+            this.padPlaying = false;
+            this.changed();
         });
-        window.addEventListener('blur', () => this.release());
+        window.addEventListener('blur', () => {
+            this.release();
+            if (this.padPlaying) this.stop();
+        });
     }
 
+    get enabled() { return this.locked || this.padPlaying; }
+
     keyDown(e) {
+        if (!e.repeat && !e.metaKey && !e.ctrlKey) {        // these work in the menu too
+            if (e.code === 'KeyM') this.onAudio('music');
+            if (e.code === 'KeyN') this.onAudio('sound');
+        }
         if (!this.enabled) return;
         if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
+        if (e.code === 'Escape' && this.padPlaying) this.stop();
         this.keys.add(e.code);
         if (e.repeat) return;
         if (e.code === 'KeyF') this.onFly();
+        if (e.code === 'KeyX') this.onWeapon(1);
+        if (e.code === 'KeyZ') this.onWeapon(-1);
         if (e.key >= '1' && e.key <= '9') this.onSelect(Number(e.key) - 1);
     }
 
     // Let go of everything, so nothing sticks when the game loses focus.
     release() {
         this.keys.clear();
-        this.mine = this.place = false;
+        this.mouseUse = this.mousePlace = this.clickUse = this.clickPlace = false;
         this.lookX = this.lookY = 0;
+        this.clearPad();
+    }
+
+    clearPad() { Object.assign(this.pad, PAD_IDLE); }
+
+    changed() {
+        this.release();
+        this.onPlaying(this.enabled);
     }
 
     capture() {
@@ -65,15 +93,29 @@ export class Input {
         if (request && request.catch) request.catch(() => {});
     }
 
-    free() {
-        if (document.pointerLockElement) document.exitPointerLock();
+    // Browsers do not let a controller capture the mouse, so it plays without.
+    playWithPad() {
+        if (this.enabled) return;
+        this.padPlaying = true;
+        this.changed();
     }
 
+    stop() {
+        if (this.locked) { document.exitPointerLock(); return; }
+        if (!this.padPlaying) return;
+        this.padPlaying = false;
+        this.changed();
+    }
+
+    // A quick click counts even if the button was released before this frame.
+    takeUse() { const v = this.mouseUse || this.clickUse || this.pad.use; this.clickUse = false; return v; }
+    takePlace() { const v = this.mousePlace || this.clickPlace || this.pad.place; this.clickPlace = false; return v; }
+
     any(...codes) { return codes.some(c => this.keys.has(c)); }
-    get forward() { return Number(this.any('KeyW', 'ArrowUp')) - Number(this.any('KeyS', 'ArrowDown')); }
-    get right() { return Number(this.any('KeyD', 'ArrowRight')) - Number(this.any('KeyA', 'ArrowLeft')); }
-    get jump() { return this.any('KeyR'); }
-    get ascend() { return this.any('KeyE'); }
-    get descend() { return this.any('KeyQ'); }
-    get sprint() { return this.any('ShiftLeft', 'ShiftRight'); }
+    get forward() { return Number(this.any('KeyW', 'ArrowUp')) - Number(this.any('KeyS', 'ArrowDown')) + this.pad.forward; }
+    get right() { return Number(this.any('KeyD', 'ArrowRight')) - Number(this.any('KeyA', 'ArrowLeft')) + this.pad.right; }
+    get jump() { return this.any('KeyR') || this.pad.jump; }
+    get ascend() { return this.any('KeyE') || this.pad.ascend; }
+    get descend() { return this.any('KeyQ') || this.pad.descend; }
+    get sprint() { return this.any('ShiftLeft', 'ShiftRight') || this.pad.sprint; }
 }

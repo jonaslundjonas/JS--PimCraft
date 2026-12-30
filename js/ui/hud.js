@@ -4,7 +4,7 @@ export class Hud {
     constructor() {
         this.frames = 0;
         this.elapsed = 0;
-        this.bunnies = -1;
+        this.shown = {};
     }
 
     frame(dt) {
@@ -20,10 +20,38 @@ export class Hud {
         $('health-bar').style.width = health + '%';
     }
 
-    setBunnies(count) {
-        if (count === this.bunnies) return;
-        this.bunnies = count;
-        $('bunny-count').innerText = count;
+    // Only touches the page when the text really changed.
+    text(id, value) {
+        if (this.shown[id] === value) return;
+        this.shown[id] = value;
+        $(id).innerText = value;
+    }
+
+    setBunnies(count, untilKing) {
+        this.text('bunny-count', count);
+        this.text('king-count', untilKing);
+    }
+
+    setWeapon(label) { this.text('weaponName', label); }
+
+    setBoosts(boosts) {
+        this.text('boosts', Object.entries(boosts).filter(([, s]) => s > 0)
+            .map(([name, s]) => `${name.toUpperCase()} ${Math.ceil(s)}`).join('\n'));
+    }
+
+    setBoss(boss) {
+        const width = boss ? Math.max(0, Math.round(boss.health / boss.maxHealth * 100)) : -1;
+        if (width === this.shown.boss) return;
+        this.shown.boss = width;
+        $('boss').style.display = boss ? 'block' : 'none';
+        if (boss) $('boss-bar').style.width = width + '%';
+    }
+
+    toast(message) {
+        $('toast').innerText = message;
+        $('toast').style.opacity = 1;
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => { $('toast').style.opacity = 0; }, 1800);
     }
 
     setFlying(flying) {

@@ -1,4 +1,4 @@
-import { GRAVITY, MOBS } from '../config.js';
+import { GRAVITY, MOBS, PLAYER } from '../config.js';
 import { moveBody } from '../world/physics.js';
 
 const geometries = new Map();
@@ -11,12 +11,16 @@ function boxGeometry(w, h, d) {
 // Base class for every creature. A new one only has to build its model,
 // choose where to go in think(), and optionally react in onHit() and onDeath().
 export class Mob {
-    constructor(world, x, y, z, { health, height, hitWidth }) {
+    constructor(world, x, y, z, { health, height, hitWidth, half = 0.3, mass = 1 }) {
         this.world = world;
         this.health = health;
+        this.maxHealth = health;
+        this.mobs = null;                       // the group it lives in, set when it spawns
         this.height = height;
         this.hitWidth = hitWidth;
-        this.half = 0.3;
+        this.half = half;                       // half the body width, for collision
+        this.mass = mass;                       // heavier is harder to push
+        this.lavaTimer = 0;
         this.mesh = new THREE.Group();
         this.pos = this.mesh.position;          // middle of the feet
         this.pos.set(x, y, z);
@@ -59,6 +63,21 @@ export class Mob {
     }
 
     // --- Movement helpers ---
+    // Hurts the player on contact.
+    touch(player, damage) {
+        const reach = this.half + PLAYER.radius + 0.5;
+        const sameLevel = this.pos.y < player.pos.y + PLAYER.height && this.pos.y + this.height > player.pos.y - 0.2;
+        if (sameLevel && this.flatDistanceTo(player.pos) < reach) player.damage(damage, this.pos);
+    }
+
+    // True when no block is in the way.
+    canSee(player) {
+        const from = new THREE.Vector3(this.pos.x, this.pos.y + this.height * 0.8, this.pos.z);
+        const to = player.eye.sub(from);
+        const distance = to.length();
+        return !this.world.raycast(from, to.normalize(), distance);
+    }
+
     distanceTo(p) { return Math.hypot(p.x - this.pos.x, p.y - this.pos.y, p.z - this.pos.z); }
     flatDistanceTo(p) { return Math.hypot(p.x - this.pos.x, p.z - this.pos.z); }
 
@@ -83,10 +102,10 @@ export class Mob {
         this.hop(Math.cos(angle), Math.sin(angle), speed, up);
     }
 
-    lookForGlow(dt, range) {
+    lookForGlow(dt, range, every = 1) {
         this.glowTimer -= dt;
         if (this.glowTimer > 0) return;
-        this.glowTimer = 1 + Math.random();
+        this.glowTimer = every * (1 + Math.random());
         this.glow = this.world.nearestGlow(this.pos, range);
     }
 
@@ -108,6 +127,17 @@ export class Mob {
         const moved = moveBody(this.world, this.pos, this.velocity, this.half, this.height, dt);
         if (moved.wallX || moved.wallZ) this.blocked = true;
         this.onGround = moved.ground;
+        if (this.onGround) this.standOn(this.world.blockUnder(this.pos), dt);
+    }
+
+    standOn(block, dt) {
+        this.lavaTimer -= dt;
+        if (!block) return;
+        if (block.bouncy) { this.velocity.y = 12; this.onGround = false; }
+        if (block.burns && this.lavaTimer <= 0) {
+            this.lavaTimer = 0.5;
+            this.mobs.hurt(this, 1);
+        }
     }
 
     think() {}
@@ -120,20 +150,20 @@ export class Mob {
             new THREE.Vector3(this.pos.x + w, this.pos.y + this.height, this.pos.z + w));
     }
 
-    // Returns true when the hit was fatal.
-    hit(direction, push, up) {
-        this.health--;
-        this.velocity.addScaledVector(direction, push);
-        this.velocity.y = up;
-        this.onGround = false;
+    takeHit(damage, direction, push, up) {
+        this.health -= damage;
+        if (direction) {
+            this.velocity.addScaledVector(direction, push / this.mass);
+            this.velocity.y = up / this.mass;
+            this.onGround = false;
+        }
         this.flashTimer = 0.1;
         this.setFlash(0xff0000);
         this.onHit();
-        return this.health <= 0;
     }
 
     onHit() {}
-    onDeath() {}
+    onDeath() {}                                // (player)
 
     setFlash(color) {
         for (const m of this.materials) if (m.emissive) m.emissive.setHex(color);

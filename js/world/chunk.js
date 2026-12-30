@@ -1,5 +1,5 @@
 import { CHUNK_SIZE, WORLD_BOTTOM } from '../config.js';
-import { AIR, ID } from './blocks.js';
+import { AIR, BLOCKS, ID } from './blocks.js';
 
 const S = CHUNK_SIZE;
 const VOLUME = S * S * S;
@@ -13,7 +13,7 @@ export class Chunk {
         this.x0 = cx * S;
         this.z0 = cz * S;
         this.sections = new Map();      // section y -> Uint8Array of block ids
-        this.glow = new Map();          // "x,y,z" -> [x, y, z] of every glowstone
+        this.glow = new Map();          // "x,y,z" -> [x, y, z, id] of every shining block
         this.meshes = new Map();        // section y -> THREE.Mesh[]
         this.dirty = new Set();         // section ys that need a new mesh
         this.meshed = false;
@@ -35,8 +35,8 @@ export class Chunk {
         }
         const i = (x - this.x0) + (z - this.z0) * S + (y - sy * S) * S * S;
         if (section[i] === id) return;
-        if (section[i] === ID.glowstone) this.glow.delete(`${x},${y},${z}`);
-        if (id === ID.glowstone) this.glow.set(`${x},${y},${z}`, [x, y, z]);
+        if (this.glow.size) this.glow.delete(`${x},${y},${z}`);
+        if (id !== AIR && BLOCKS[id].light) this.glow.set(`${x},${y},${z}`, [x, y, z, id]);
         section[i] = id;
     }
 
