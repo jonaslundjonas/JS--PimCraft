@@ -4,7 +4,18 @@ import { moveBody } from '../world/physics.js';
 const geometries = new Map();
 function boxGeometry(w, h, d) {
     const key = `${w},${h},${d}`;
-    if (!geometries.has(key)) geometries.set(key, new THREE.BoxGeometry(w, h, d));
+    if (!geometries.has(key)) {
+        // Darker towards the bottom, which gives plain boxes some shape.
+        const geometry = new THREE.BoxGeometry(w, h, d);
+        const { position, normal } = geometry.attributes;
+        const shades = [];
+        for (let i = 0; i < position.count; i++) {
+            const s = normal.getY(i) < 0 ? 0.62 : position.getY(i) > 0 ? 1 : 0.76;
+            shades.push(s, s, s);
+        }
+        geometry.setAttribute('color', new THREE.Float32BufferAttribute(shades, 3));
+        geometries.set(key, geometry);
+    }
     return geometries.get(key);
 }
 
@@ -22,6 +33,12 @@ export class Mob {
         this.mass = mass;                       // heavier is harder to push
         this.lavaTimer = 0;
         this.mesh = new THREE.Group();
+        this.body = new THREE.Group();          // holds the parts; stretches when jumping
+        this.mesh.add(this.body);
+        this.softness = 1;                      // how much it stretches and squashes
+        this.squash = 0;
+        this.blinkers = [];                     // eyes that close now and then
+        this.blinkTimer = Math.random() * 4;
         this.pos = this.mesh.position;          // middle of the feet
         this.pos.set(x, y, z);
         this.velocity = new THREE.Vector3();
@@ -37,7 +54,7 @@ export class Mob {
 
     // --- Model helpers ---
     lambert(color) {
-        const m = new THREE.MeshLambertMaterial({ color });
+        const m = new THREE.MeshLambertMaterial({ color, vertexColors: true });
         this.materials.push(m);
         return m;
     }
@@ -53,7 +70,8 @@ export class Mob {
         mesh.position.set(x, y, z);
         mesh.rotation.z = rotationZ;
         mesh.castShadow = true;
-        this.mesh.add(mesh);
+        mesh.receiveShadow = false;
+        this.body.add(mesh);
         return mesh;
     }
 
@@ -124,10 +142,26 @@ export class Mob {
             this.velocity.x *= drag;
             this.velocity.z *= drag;
         }
+        const falling = this.velocity.y;
+        const wasOnGround = this.onGround;
         const moved = moveBody(this.world, this.pos, this.velocity, this.half, this.height, dt);
         if (moved.wallX || moved.wallZ) this.blocked = true;
         this.onGround = moved.ground;
+        if (this.onGround && !wasOnGround && falling < -4) this.squash = Math.min(0.35, -falling * 0.03);
+        this.animate(dt);
         if (this.onGround) this.standOn(this.world.blockUnder(this.pos), dt);
+    }
+
+    animate(dt) {
+        this.squash *= Math.exp(-9 * dt);
+        const air = this.onGround ? 0 : Math.max(-0.08, Math.min(0.16, this.velocity.y * 0.018));
+        const tall = 1 + (air - this.squash) * this.softness;
+        this.body.scale.set(1 / Math.sqrt(tall), tall, 1 / Math.sqrt(tall));
+
+        this.blinkTimer -= dt;
+        if (this.blinkTimer < -0.12) this.blinkTimer = 2 + Math.random() * 4;
+        if (this.pose) this.pose();
+        for (const eye of this.blinkers) eye.scale.y = this.blinkTimer < 0 ? 0.12 : 1;
     }
 
     standOn(block, dt) {

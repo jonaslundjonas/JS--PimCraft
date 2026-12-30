@@ -15,13 +15,21 @@ export class BunnyKing extends Mob {
         this.callTimer = 6;
         this.falling = false;
         buildBunny(this, { fur: 0xF3EAFF, inner: 0xFF5FA8, eyes: 0xFF0000 });
-        const gold = this.lambert(0xFFD700);
+        const gold = this.lambert(0xFFD233);
         const cape = this.lambert(0xB01030);
-        this.part(gold, [0.4, 0.08, 0.4], [0, 0.71, 0.3]);
-        for (const [cx, cz] of [[0.16, 0.14], [-0.16, 0.14], [0.16, 0.46], [-0.16, 0.46], [0, 0.46]]) {
-            this.part(gold, [0.07, 0.12, 0.07], [cx, 0.8, cz]);
+        const trim = this.lambert(0xFFF6E8);
+        const ruby = this.basic(0xFF2D55);
+        this.part(gold, [0.42, 0.09, 0.4], [0, 0.745, 0.28]);
+        for (const [cx, cz] of [[0.17, 0.12], [-0.17, 0.12], [0.17, 0.44], [-0.17, 0.44], [0, 0.44]]) {
+            this.part(gold, [0.08, 0.12, 0.08], [cx, 0.83, cz]);
         }
-        this.part(cape, [0.56, 0.44, 0.08], [0, 0.24, -0.32]);
+        this.part(ruby, [0.08, 0.06, 0.02], [0, 0.745, 0.49]);
+        this.part(cape, [0.56, 0.1, 0.6], [0, 0.47, -0.08]);
+        this.part(cape, [0.58, 0.42, 0.07], [0, 0.26, -0.45], 0);
+        this.part(trim, [0.6, 0.07, 0.09], [0, 0.07, -0.45]);
+        this.part(trim, [0.5, 0.1, 0.12], [0, 0.48, 0.18]);
+        this.part(gold, [0.1, 0.1, 0.04], [0, 0.42, 0.26]);
+        for (const side of [1, -1]) this.part(this.lambert(0x3A2030), [0.13, 0.04, 0.03], [0.12 * side, 0.685, 0.485], -0.4 * side);
         this.mesh.scale.setScalar(2.8);
     }
 

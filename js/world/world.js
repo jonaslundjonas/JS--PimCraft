@@ -35,7 +35,7 @@ export class World {
         this.lamps = [];
         this.lampTimer = 0;
         for (let i = 0; i < GLOW_LIGHTS; i++) {
-            const lamp = new THREE.PointLight(0xFFFF00, 0, 8);
+            const lamp = new THREE.PointLight(0xFFFF00, 0, 11);
             scene.add(lamp);
             this.lamps.push(lamp);
         }
@@ -87,11 +87,11 @@ export class World {
         if (!chunk) return;
         chunk.set(x, y, z, id);
         this.lampTimer = 0;
-        this.markDirty(x, y, z);
-        for (const d of [-1, 1]) {
-            this.markDirty(x + d, y, z);
-            this.markDirty(x, y + d, z);
-            this.markDirty(x, y, z + d);
+        // Neighbours too, because blocks darken the corners around them.
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dz = -1; dz <= 1; dz++) this.markDirty(x + dx, y + dy, z + dz);
+            }
         }
     }
 
@@ -182,7 +182,7 @@ export class World {
         all.sort((a, b) => a.d - b.d);
         this.lamps.forEach((lamp, i) => {
             const g = all[i];
-            lamp.intensity = g ? 1 : 0;
+            lamp.intensity = g ? 1.4 : 0;
             if (!g) return;
             lamp.color.setHex(g.color);
             lamp.position.set(g.x + 0.5, g.y + 0.5, g.z + 0.5);
@@ -224,10 +224,9 @@ export class World {
 
     buildAll(chunk) {
         const { cx, cz } = chunk;
-        this.loadData(cx + 1, cz);
-        this.loadData(cx - 1, cz);
-        this.loadData(cx, cz + 1);
-        this.loadData(cx, cz - 1);
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dz = -1; dz <= 1; dz++) this.loadData(cx + dx, cz + dz);
+        }
         chunk.meshed = true;
         for (const sy of chunk.sections.keys()) this.buildSection(chunk, sy);
     }

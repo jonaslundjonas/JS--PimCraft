@@ -8,15 +8,18 @@ export const WEAPONS = [
     {
         label: 'Pickaxe', kind: 'tool', damage: 1, reach: 4, cooldown: 0.25, push: 10, up: 5,
         parts: [
-            [0x5C4033, 0.04, 0.6, 0.04, 0, 0, 0], [0x888888, 0.4, 0.08, 0.08, 0, 0.3, 0],
-            [0x888888, 0.06, 0.06, 0.08, 0.2, 0.25, 0], [0x888888, 0.06, 0.06, 0.08, -0.2, 0.25, 0]
+            [0x7A5236, 0.045, 0.6, 0.045, 0, 0, 0], [0x9AA2AE, 0.36, 0.08, 0.08, 0, 0.3, 0],
+            [0xC4CCD6, 0.08, 0.07, 0.07, 0.2, 0.26, 0], [0xC4CCD6, 0.08, 0.07, 0.07, -0.2, 0.26, 0],
+            [0xC4CCD6, 0.05, 0.07, 0.06, 0.24, 0.21, 0], [0xC4CCD6, 0.05, 0.07, 0.06, -0.24, 0.21, 0],
+            [0x5B616C, 0.08, 0.1, 0.1, 0, 0.3, 0], [0x3D2A1C, 0.05, 0.12, 0.05, 0, -0.22, 0]
         ]
     },
     {
         label: 'Sword', kind: 'melee', damage: 3, reach: 4.5, cooldown: 0.35, push: 9, up: 4,
         parts: [
             [0x5C4033, 0.05, 0.18, 0.05, 0, -0.12, 0], [0xF2B90F, 0.24, 0.05, 0.08, 0, 0, 0],
-            [0xD8E4EE, 0.09, 0.6, 0.03, 0, 0.32, 0], [0xFFFFFF, 0.03, 0.56, 0.035, 0, 0.32, 0]
+            [0xC4D4E4, 0.1, 0.56, 0.03, 0, 0.3, 0], [0xC4D4E4, 0.06, 0.08, 0.03, 0, 0.61, 0],
+            [0xFFFFFF, 0.03, 0.58, 0.035, 0, 0.31, 0], [0xE8203A, 0.06, 0.06, 0.09, 0, 0, 0], [0xF2B90F, 0.07, 0.05, 0.07, 0, -0.22, 0]
         ]
     },
     {
@@ -49,6 +52,10 @@ export class WeaponRack {
     constructor(camera, onChange) {
         this.onChange = onChange;
         this.index = 0;
+        this.holder = new THREE.Group();        // sways while walking
+        camera.add(this.holder);
+        this.walk = 0;
+        this.sway = 0;
         this.models = WEAPONS.map(weapon => {
             const group = new THREE.Group();
             for (const [color, w, h, d, x, y, z] of weapon.parts) {
@@ -56,7 +63,7 @@ export class WeaponRack {
                 part.position.set(x, y, z);
                 group.add(part);
             }
-            camera.add(group);
+            this.holder.add(group);
             return group;
         });
         this.swinging = false;
@@ -76,7 +83,10 @@ export class WeaponRack {
     step(by) { this.select(this.index + by); }
     swing() { this.swinging = true; }
 
-    update(dt, keepSwinging) {
+    update(dt, keepSwinging, speed) {
+        this.walk += speed * dt * 1.3;
+        this.sway += (Math.min(1, speed / 8) - this.sway) * Math.min(1, dt * 8);
+        this.holder.position.set(Math.cos(this.walk) * 0.025 * this.sway, -Math.abs(Math.sin(this.walk)) * 0.035 * this.sway, 0);
         if (!this.swinging) return;
         this.timer += dt * 25 * Math.min(1, 0.25 / this.current.cooldown + 0.3);
         if (this.timer > Math.PI) {

@@ -12,27 +12,28 @@ export class MustardSlime extends Mob {
         });
         this.small = small;
         this.particleColor = 0xE8B800;
-        const jelly = this.lambert(0xE8B800);
+        const jelly = this.lambert(0xF2C200);
         jelly.transparent = true;
-        jelly.opacity = 0.8;
-        const core = this.lambert(0xA87800);
+        jelly.opacity = 0.72;
+        const core = this.lambert(0xB98500);
         const white = this.basic(0xffffff);
-        const black = this.basic(0x000000);
-        this.part(core, [0.4, 0.35, 0.4], [0, 0.35, 0]);
-        this.part(jelly, [0.85, 0.75, 0.85], [0, 0.38, 0]);
+        const black = this.basic(0x111111);
+        this.part(core, [0.42, 0.34, 0.42], [0, 0.32, 0]);
+        this.part(jelly, [0.86, 0.6, 0.86], [0, 0.3, 0]);
+        this.part(jelly, [0.62, 0.16, 0.62], [0, 0.68, 0]);
+        this.part(jelly, [0.98, 0.14, 0.98], [0, 0.07, 0]);
+        this.part(white, [0.16, 0.05, 0.02], [-0.24, 0.55, 0.435]);     // shine
         for (const side of [1, -1]) {
-            this.part(white, [0.18, 0.2, 0.02], [0.2 * side, 0.48, 0.44]);
-            this.part(black, [0.08, 0.1, 0.02], [0.18 * side, 0.46, 0.455]);
+            this.blinkers.push(this.part(white, [0.2, 0.22, 0.03], [0.19 * side, 0.4, 0.44]));
+            this.blinkers.push(this.part(black, [0.1, 0.12, 0.03], [0.16 * side, 0.39, 0.46]));
         }
-        this.part(black, [0.26, 0.05, 0.02], [0, 0.26, 0.44]);
-        this.size = size;
+        this.part(black, [0.3, 0.09, 0.03], [0, 0.2, 0.44]);
+        this.part(white, [0.06, 0.05, 0.03], [0.07, 0.215, 0.455]);     // one tooth
+        this.softness = 2.4;
         this.mesh.scale.setScalar(size);
     }
 
     think(dt, player) {
-        // Stretches in the air and flattens on the ground.
-        const stretch = this.onGround ? 0.85 : 1.15;
-        this.mesh.scale.y += (this.size * stretch - this.mesh.scale.y) * Math.min(1, dt * 12);
         if (this.onGround && this.jumpTimer <= 0) {
             const angry = this.distanceTo(player.pos) < 14;
             this.jumpTimer = angry ? 0.7 : 1.5 + Math.random();

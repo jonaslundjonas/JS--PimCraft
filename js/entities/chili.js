@@ -11,21 +11,32 @@ export class ChiliSpitter extends Mob {
         super(world, x, y, z, { health: STATS.health, height: 1.5, hitWidth: 0.8 });
         this.particleColor = 0xFF3B1F;
         this.fireTimer = 2;
-        const red = this.lambert(0xD91E18);
-        const green = this.lambert(0x2E9E3A);
+        const red = this.lambert(0xDB2A1E);
+        const lightRed = this.lambert(0xFF6A4A);
+        const green = this.lambert(0x3FA546);
         const yellow = this.basic(0xFFE12E);
-        const black = this.basic(0x000000);
-        this.part(red, [0.5, 0.5, 0.5], [0, 1.0, 0]);
-        this.part(red, [0.38, 0.4, 0.38], [0, 0.58, 0]);
-        this.part(red, [0.22, 0.3, 0.22], [0.05, 0.26, 0], 0.25);
-        this.part(green, [0.4, 0.1, 0.4], [0, 1.29, 0]);
-        this.part(green, [0.1, 0.24, 0.1], [0.04, 1.42, 0], -0.3);
+        const black = this.basic(0x1A0505);
+        const ember = this.basic(0xFF9A1F);
+        this.part(red, [0.54, 0.46, 0.54], [0, 1.02, 0]);
+        this.part(red, [0.44, 0.34, 0.44], [0, 0.66, 0]);
+        this.part(red, [0.3, 0.24, 0.3], [0.03, 0.42, 0], 0.15);
+        this.part(red, [0.16, 0.2, 0.16], [0.1, 0.24, 0], 0.45);
+        this.part(lightRed, [0.08, 0.4, 0.03], [-0.17, 0.96, 0.272]);
+        this.part(green, [0.44, 0.09, 0.44], [0, 1.29, 0]);
+        this.part(green, [0.12, 0.2, 0.12], [0.03, 1.42, 0], -0.25);
+        this.part(green, [0.18, 0.08, 0.1], [0.11, 1.53, 0], -0.5);
         for (const side of [1, -1]) {
-            this.part(yellow, [0.12, 0.1, 0.02], [0.12 * side, 1.08, 0.26]);
-            this.part(black, [0.18, 0.04, 0.02], [0.12 * side, 1.16, 0.265], 0.4 * side);
-            this.part(green, [0.08, 0.14, 0.08], [0.1 * side, 0.07, 0]);
+            this.part(green, [0.12, 0.1, 0.46], [0.24 * side, 1.23, 0]);
+            this.blinkers.push(this.part(yellow, [0.14, 0.13, 0.03], [0.12 * side, 1.08, 0.275]));
+            this.blinkers.push(this.part(black, [0.05, 0.09, 0.03], [0.1 * side, 1.07, 0.29]));
+            this.part(black, [0.2, 0.05, 0.03], [0.13 * side, 1.18, 0.285], 0.42 * side);
+            this.part(green, [0.12, 0.07, 0.2], [0.12 * side, 0.035, 0.04]);
+            this.part(green, [0.05, 0.22, 0.05], [0.11 * side, 0.15, 0]);
         }
-        this.part(black, [0.16, 0.14, 0.02], [0, 0.88, 0.26]);
+        this.part(black, [0.22, 0.14, 0.03], [0, 0.88, 0.275]);
+        this.ember = this.part(ember, [0.12, 0.07, 0.03], [0, 0.86, 0.29]);
+        // The mouth glows brighter just before it spits.
+        this.pose = () => this.ember.scale.setScalar(this.fireTimer < 0.6 ? 1.5 : 0.7);
     }
 
     think(dt, player) {

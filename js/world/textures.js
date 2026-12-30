@@ -3,14 +3,94 @@ import { TILES, LAYERS } from './blocks.js';
 const TILE = 64;
 const COLUMNS = 8;
 const names = Object.keys(TILES);
-const ROWS = Math.ceil(names.length / COLUMNS);
+const ROWS = 8;                         // 512 x 512: smaller versions then never mix two tiles
 
-function drawTile(ctx, { color, style }) {
+function speckle(ctx, count, colors, min = 2, max = 6, y1 = TILE) {
+    for (let i = 0; i < count; i++) {
+        ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        const w = min + Math.floor(Math.random() * (max - min)), h = min + Math.floor(Math.random() * (max - min));
+        ctx.fillRect(Math.floor(Math.random() * TILE / 2) * 2, Math.floor(Math.random() * y1 / 2) * 2, w, h);
+    }
+}
+
+// Blades, flowers and mushrooms on a see-through background.
+function drawPlant(ctx, { plant, color }) {
+    const blade = (x, height, lean, shade) => {
+        ctx.fillStyle = shade;
+        for (let i = 0; i < height; i += 4) ctx.fillRect(x + Math.round(lean * i / height), TILE - i - 4, i > height * 0.6 ? 3 : 5, 4);
+    };
+    const greens = ['#3F8F35', '#57AD48', '#74C65C'];
+    if (plant === 'grass' || plant === 'tall') {
+        const tall = plant === 'tall';
+        for (let i = 0; i < (tall ? 11 : 8); i++) {
+            blade(4 + i * (tall ? 5 : 7), (tall ? 34 : 18) + Math.random() * (tall ? 26 : 16), Math.random() * 16 - 8, greens[i % 3]);
+        }
+    } else if (plant === 'flower') {
+        blade(30, 34, 0, greens[0]);
+        blade(22, 14, -6, greens[1]);
+        blade(38, 18, 6, greens[1]);
+        ctx.fillStyle = color;
+        ctx.fillRect(22, 16, 20, 12); ctx.fillRect(26, 12, 12, 20);
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.fillRect(26, 13, 6, 4);
+        ctx.fillStyle = color === '#FFD93B' ? '#C9781E' : '#FFE98A';
+        ctx.fillRect(28, 18, 8, 8);
+    } else {
+        ctx.fillStyle = '#F3E6CF';
+        ctx.fillRect(26, 40, 12, 24);
+        ctx.fillStyle = color;
+        ctx.fillRect(14, 28, 36, 14); ctx.fillRect(20, 20, 24, 10);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(20, 30, 6, 6); ctx.fillRect(34, 24, 6, 6); ctx.fillRect(42, 34, 5, 5);
+    }
+}
+
+function drawTile(ctx, tile) {
+    if (tile.plant) { drawPlant(ctx, tile); return; }
+    const { color, style } = tile;
     const size = TILE;
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, size, size);
 
-    if (style === 'glass') {
+    if (style === 'grass') {
+        speckle(ctx, 130, ['rgba(255,255,170,0.13)', 'rgba(20,80,20,0.16)', 'rgba(140,220,90,0.18)'], 2, 7);
+        speckle(ctx, 50, ['rgba(20,70,20,0.28)', 'rgba(190,240,120,0.3)'], 2, 4);
+    } else if (style === 'grass_side') {
+        speckle(ctx, 90, ['rgba(0,0,0,0.13)', 'rgba(255,220,170,0.12)'], 3, 8);
+        for (let x = 0; x < 64; x += 4) {
+            const drop = 12 + Math.floor(Math.random() * 4) * 4;
+            ctx.fillStyle = '#4C9440';
+            ctx.fillRect(x, 0, 4, drop);
+            ctx.fillStyle = '#63AD52';
+            ctx.fillRect(x, 0, 4, drop - 6);
+        }
+        speckle(ctx, 24, ['rgba(190,240,120,0.35)'], 2, 4, 10);
+    } else if (style === 'stone') {
+        speckle(ctx, 70, ['rgba(0,0,0,0.09)', 'rgba(255,255,255,0.09)'], 6, 18);
+        ctx.fillStyle = 'rgba(0,0,0,0.26)';
+        for (const [x, y, w, h] of [[6, 14, 16, 2], [20, 16, 2, 8], [36, 34, 18, 2], [36, 36, 2, 8], [10, 48, 12, 2], [46, 10, 10, 2]]) ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        for (const [x, y, w] of [[6, 16, 14], [38, 36, 16], [10, 50, 12], [46, 12, 10]]) ctx.fillRect(x, y, w, 2);
+    } else if (style === 'bark') {
+        for (let x = 0; x < 64; x += 4) {
+            ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0,0,0,0.16)' : 'rgba(255,210,160,0.1)';
+            ctx.fillRect(x, 0, 4, 64);
+            ctx.fillStyle = 'rgba(30,14,4,0.45)';
+            ctx.fillRect(x, Math.floor(Math.random() * 14) * 4, 3, 8 + Math.floor(Math.random() * 3) * 4);
+        }
+    } else if (style === 'rings') {
+        ctx.lineWidth = 3;
+        for (let i = 4; i < 32; i += 7) {
+            ctx.strokeStyle = i === 4 ? '#5C4033' : 'rgba(92,60,30,0.5)';
+            ctx.strokeRect(i, i, 64 - 2 * i, 64 - 2 * i);
+        }
+        ctx.strokeStyle = '#5C4033';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(1, 1, 62, 62);
+    } else if (style === 'leaves') {
+        speckle(ctx, 120, ['#2F6B28', '#4B9A3E', '#5DB04B', '#285C22'], 4, 10);
+        speckle(ctx, 26, ['#1D4519', '#82CC62'], 2, 6);
+    } else if (style === 'glass') {
         ctx.strokeStyle = 'rgba(255,255,255,0.8)';
         ctx.lineWidth = 4;
         ctx.strokeRect(0, 0, size, size);
@@ -143,14 +223,14 @@ export function createBlockTextures() {
 
     const map = new THREE.CanvasTexture(canvas);
     map.magFilter = THREE.NearestFilter;
-    map.minFilter = THREE.NearestFilter;
-    map.generateMipmaps = false;
+    map.minFilter = THREE.NearestMipmapLinearFilter;    // calmer textures far away
 
     const materials = {
-        opaque: lampsIgnoreShadow(new THREE.MeshLambertMaterial({ map })),
+        opaque: lampsIgnoreShadow(new THREE.MeshLambertMaterial({ map, vertexColors: true })),
         glass: lampsIgnoreShadow(new THREE.MeshLambertMaterial({
             map, transparent: true, opacity: 0.6, side: THREE.DoubleSide
         })),
+        plant: lampsIgnoreShadow(new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: 0.5 })),
         glow: new THREE.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0xFFFFFF, emissiveIntensity: 0.8 })
     };
     for (const layer of LAYERS) if (!materials[layer]) throw new Error(`No material for layer ${layer}`);

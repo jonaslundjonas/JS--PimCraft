@@ -64,6 +64,7 @@ export class PowerUps {
         for (const part of this.models[name]) {
             const m = new THREE.Mesh(part.geometry, part.material);
             m.position.set(...part.at);
+            m.castShadow = true;
             mesh.add(m);
         }
         mesh.scale.setScalar(1.4);

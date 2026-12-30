@@ -2,16 +2,17 @@
 // tiles: one name for all faces, or { top, side, bottom }.
 // Optional: light (lamp color), slippery, bouncy, burns.
 export const TILES = {
-    grass_top:   { color: '#5C9E65' },
-    grass_side:  { color: '#4E804A' },
+    grass_top:   { color: '#63AD52', style: 'grass' },
+    grass_side:  { color: '#6B543E', style: 'grass_side' },
     dirt:        { color: '#6B543E' },
-    stone:       { color: '#7D7D7D' },
-    wood:        { color: '#5C4033' },
-    leaves:      { color: '#2D5A27' },
+    stone:       { color: '#85868C', style: 'stone' },
+    wood:        { color: '#6B4A35', style: 'bark' },
+    wood_top:    { color: '#A97E52', style: 'rings' },
+    leaves:      { color: '#3A7D31', style: 'leaves' },
     brick:       { color: '#A05040', style: 'brick' },
     glass:       { color: '#ADD8E6', style: 'glass' },
-    stone_dark:  { color: '#555555' },
-    stone_black: { color: '#222222' },
+    stone_dark:  { color: '#565860', style: 'stone' },
+    stone_black: { color: '#26262E', style: 'stone' },
     red:         { color: '#D22B2B' },
     blue:        { color: '#0000CD' },
     orange:      { color: '#FF8C00' },
@@ -31,14 +32,21 @@ export const TILES = {
     yellow:      { color: '#F7E12E' },
     pink:        { color: '#FF8FC0' },
     cyan:        { color: '#1FC7C7' },
-    white:       { color: '#FFFFFF' }
+    white:       { color: '#FFFFFF' },
+    // Plants are only decoration: they grow on grass and are not blocks.
+    plant_grass:  { plant: 'grass' },
+    plant_tall:   { plant: 'tall' },
+    plant_red:    { plant: 'flower', color: '#FF4A5C' },
+    plant_yellow: { plant: 'flower', color: '#FFD93B' },
+    plant_blue:   { plant: 'flower', color: '#7FA8FF' },
+    plant_shroom: { plant: 'mushroom', color: '#E8413A' }
 };
 
 const DEFINITIONS = [
     { name: 'grass', tiles: { top: 'grass_top', side: 'grass_side', bottom: 'dirt' } },
     { name: 'dirt', tiles: 'dirt' },
     { name: 'stone', tiles: 'stone' },
-    { name: 'wood', tiles: 'wood' },
+    { name: 'wood', tiles: { top: 'wood_top', side: 'wood', bottom: 'wood_top' } },
     { name: 'leaves', tiles: 'leaves' },
     { name: 'brick', tiles: 'brick' },
     { name: 'glass', tiles: 'glass', layer: 'glass' },
@@ -48,7 +56,7 @@ const DEFINITIONS = [
     { name: 'blue', tiles: 'blue' },
     { name: 'orange', tiles: 'orange' },
     { name: 'purple', tiles: 'purple' },
-    { name: 'glowstone', tiles: 'glowstone', layer: 'glow', light: 0xFFFF00 },
+    { name: 'glowstone', tiles: 'glowstone', layer: 'glow', light: 0xFFD860 },
     { name: 'planks', tiles: 'planks' },
     { name: 'cobble', tiles: 'cobble' },
     { name: 'sand', tiles: 'sand' },
@@ -67,7 +75,7 @@ const DEFINITIONS = [
 ];
 
 export const AIR = 0;
-export const LAYERS = ['opaque', 'glass', 'glow'];
+export const LAYERS = ['opaque', 'glass', 'glow', 'plant'];
 
 // Block ids are only used in memory. Saves store names, so the order may change.
 export const BLOCKS = [null];
@@ -84,7 +92,7 @@ for (const def of DEFINITIONS) {
         label: label.charAt(0).toUpperCase() + label.slice(1),
         layer: def.layer || 'opaque',
         faces: [side, side, top, bottom, side, side],   // +x -x +y -y +z -z
-        color: TILES[top].color,
+        color: def.name === 'wood' ? TILES.wood.color : TILES[top].color,
         light: def.light || 0,
         slippery: !!def.slippery,
         bouncy: !!def.bouncy,

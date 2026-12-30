@@ -1,4 +1,4 @@
-import { ACTION_DELAY, CHUNK_BUDGET_MS, POWERUPS, REACH } from './config.js';
+import { ACTION_DELAY, CHUNK_BUDGET_MS, POWERUPS, REACH, START_OF_DAY } from './config.js';
 import { AIR, BLOCKS } from './world/blocks.js';
 import { createBlockTextures } from './world/textures.js';
 import { Audio } from './audio.js';
@@ -12,6 +12,7 @@ import { PowerUps } from './powerups.js';
 import { Projectiles } from './projectiles.js';
 import { WeaponRack } from './weapons.js';
 import { Sky } from './sky.js';
+import { Quality } from './quality.js';
 import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Toolbar } from './ui/toolbar.js';
@@ -23,15 +24,17 @@ class Game {
         this.camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 1000);
         this.titleCamera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
         this.renderer = new THREE.WebGLRenderer({ antialias: false });
-        this.renderer.setPixelRatio(devicePixelRatio);
+        this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
         this.renderer.setSize(innerWidth, innerHeight);
         this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         document.body.appendChild(this.renderer.domElement);
         window.addEventListener('resize', () => this.resize());
 
         const textures = createBlockTextures();
         this.world = new World(this.scene, textures);
         this.sky = new Sky(this.scene, this.world);
+        this.quality = new Quality(this.renderer, this.sky.sun);
         this.player = new Player(this.scene, this.camera, this.world);
         this.projectiles = new Projectiles(this.scene, this.world);
         this.mobs = new Mobs(this.scene, this.world, this.projectiles);
@@ -52,6 +55,13 @@ class Game {
         });
         this.gamepad = new GamepadReader(this.input, this.menu);
         this.connect();
+
+        // A thin frame around the block you are pointing at.
+        this.outline = new THREE.LineSegments(
+            new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)),
+            new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 }));
+        this.outline.visible = false;
+        this.scene.add(this.outline);
 
         this.time = 0;
         this.titleTime = 0;
@@ -126,6 +136,7 @@ class Game {
         this.world.setSeed({ x: random(), z: random() });
         this.world.edits = new Map();
         this.world.noTrees = new Set();
+        this.sky.clock = START_OF_DAY;
         this.restart();
         this.setTitle(true);
         this.menu.message('A NEW WORLD IS READY', 'good');
@@ -290,9 +301,11 @@ class Game {
         const real = (now - this.lastFrame) / 1000;
         this.lastFrame = now;
         this.hud.frame(real);
+        this.quality.frame(real);
         this.gamepad.update(Math.min(real, 0.1));
         if (this.input.enabled) this.update(Math.min(real, 0.1));
         this.world.update(this.player.pos.x, this.player.pos.z, CHUNK_BUDGET_MS);
+        if (this.title) this.outline.visible = false;
         if (this.title) this.turnTitleCamera(Math.min(real, 0.1));
         this.renderer.render(this.scene, this.title ? this.titleCamera : this.camera);
     }
@@ -330,8 +343,12 @@ class Game {
 
         this.powerups.update(dt, player);
         this.particles.update(dt);
-        this.weapons.update(dt, using);
+        const speed = player.onGround ? Math.hypot(player.velocity.x, player.velocity.z) : 0;
+        this.weapons.update(dt, using, speed);
         const eye = player.eye;
+        const aimed = this.world.raycast(eye, player.lookDirection, REACH);
+        this.outline.visible = aimed !== null;
+        if (aimed) this.outline.position.set(aimed.x + 0.5, aimed.y + 0.5, aimed.z + 0.5);
         this.sky.update(dt, eye);
         this.world.updateLamps(dt, eye);
         this.audio.update(eye, this.sky.darkness);
