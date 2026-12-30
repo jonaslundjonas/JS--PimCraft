@@ -9,9 +9,8 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="alternate icon" href="favicon.ico" sizes="48x48 32x32 16x16">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
-    <link href="css/style.css" rel="stylesheet">
+    <style>html { background: #14102a; } body { visibility: hidden; }</style>
     <script src="lib/three.min.js"></script>
-    <script type="module" src="js/main.js"></script>
 </head>
 <body class="title">
 
@@ -101,11 +100,66 @@
     </div>
 
     <script>
-        // Browsers block JavaScript modules when a page is opened as a file.
-        if (location.protocol === 'file:') {
-            document.getElementById('menu-message').innerText = 'PLAY AT JONASLUNDJONAS.GITHUB.IO/JS--PIMCRAFT';
-            document.getElementById('menu-message').className = 'error';
-        }
+        // Starts the game. GitHub Pages lets browsers keep files for 10 minutes, so
+        // right after an update old and new files could get mixed. Each file is
+        // therefore checked with the server first; unchanged ones are not downloaded again.
+        (async () => {
+            const say = text => {
+                document.getElementById('menu-message').innerText = text;
+                document.getElementById('menu-message').className = 'error';
+            };
+            const fresh = url => fetch(url, { cache: 'no-cache' }).then(r => {
+                if (!r.ok) throw new Error(`${r.status} ${url}`);
+                return r.text();
+            });
+
+            const loadStyle = () => new Promise(done => {
+                const link = document.createElement('link');
+                link.rel = 'stylesheet';
+                link.href = 'css/style.css';
+                link.onload = link.onerror = done;
+                document.head.append(link);
+            }).then(() => { document.body.style.visibility = 'visible'; });
+
+            if (location.protocol === 'file:') {
+                await loadStyle();
+                say('PLAY AT JONASLUNDJONAS.GITHUB.IO/JS--PIMCRAFT');
+                return;
+            }
+
+            // Follows the imports from main.js, so there is no file list to maintain.
+            const seen = new Set();
+            const check = async url => {
+                if (seen.has(url)) return;
+                seen.add(url);
+                const code = await fresh(url);
+                const imports = [...code.matchAll(/^import .*?from '(.+?)'/gm)];
+                await Promise.all(imports.map(m => check(new URL(m[1], url).href)));
+            };
+
+            try {
+                // Is this page itself an old copy? Then load it again, once.
+                const page = location.pathname;
+                const kept = await fetch(page, { cache: 'force-cache' }).then(r => r.text());
+                if (await fresh(page) !== kept && !sessionStorage.getItem('pimcraft-reloaded')) {
+                    sessionStorage.setItem('pimcraft-reloaded', '1');
+                    location.reload();
+                    return;
+                }
+                sessionStorage.removeItem('pimcraft-reloaded');
+                await Promise.all([fresh('css/style.css'), check(new URL('js/main.js', location.href).href)]);
+            } catch (err) {
+                console.warn('Could not check for updates', err);
+            }
+
+            await loadStyle();
+            try {
+                await import('./js/main.js');
+            } catch (err) {
+                console.error(err);
+                say('COULD NOT START - PLEASE RELOAD THE PAGE');
+            }
+        })();
     </script>
 </body>
 </html>

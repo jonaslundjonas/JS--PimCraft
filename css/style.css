@@ -278,3 +278,5 @@ body {
     #tip { margin-top: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { #logo { animation: none; } }
+
+.title #toast { top: auto; bottom: 28px; font-size: 12px; }
