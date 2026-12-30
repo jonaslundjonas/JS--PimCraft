@@ -1,4 +1,5 @@
-const SLOW = 32;                // frames per second
+const SLOW = 24;                // frames per second; power saving often limits to 30
+const PAUSED = 0.25;            // seconds; browsers slow down tabs you are not looking at
 const PATIENCE = 4;             // seconds in a row before anything changes
 
 // Makes the picture simpler, one step at a time, if the computer cannot keep up.
@@ -18,7 +19,12 @@ export class Quality {
 
     // seconds: how long the last frame really took.
     frame(seconds) {
-        if (!this.steps.length || seconds > 1 || seconds <= 0) return;     // the page was hidden
+        if (!this.steps.length || seconds <= 0) return;
+        if (seconds > PAUSED || document.hidden || !document.hasFocus()) {
+            this.slowTime = 0;
+            this.average = 60;
+            return;
+        }
         this.average += (1 / seconds - this.average) * Math.min(1, seconds * 2);
         this.slowTime = this.average < SLOW ? this.slowTime + seconds : 0;
         if (this.slowTime < PATIENCE) return;
