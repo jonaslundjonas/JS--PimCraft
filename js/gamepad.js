@@ -1,7 +1,7 @@
 import { GAMEPAD } from './config.js';
 
 // Standard layout: Xbox names, with PlayStation in the same places.
-const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, L3: 10, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
 function axis(value = 0) {
     const size = Math.abs(value);
@@ -79,6 +79,7 @@ export class GamepadReader {
         input.lookY += y * Math.abs(y) * GAMEPAD.lookSpeed * dt;
 
         if (pressed(B.Y)) input.onFly();
+        if (pressed(B.R3)) input.onUndo();
         if (pressed(B.X) || pressed(B.UP)) input.onWeapon(1);
         if (pressed(B.DOWN)) input.onWeapon(-1);
         if (pressed(B.RB) || pressed(B.RIGHT)) input.onScroll(1);

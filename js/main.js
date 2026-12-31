@@ -1,4 +1,4 @@
-import { ACTION_DELAY, CHUNK_BUDGET_MS, PLAYER, POWERUPS, REACH, START_OF_DAY } from './config.js';
+import { ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, PLAYER, POWERUPS, REACH, START_OF_DAY } from './config.js';
 import { AIR, BLOCKS } from './world/blocks.js';
 import { alsoRemoved, plan, toggledDoor } from './world/placing.js';
 import { Liquids } from './world/liquids.js';
@@ -15,6 +15,9 @@ import { PowerUps } from './powerups.js';
 import { Projectiles } from './projectiles.js';
 import { WeaponRack } from './weapons.js';
 import { Sky } from './sky.js';
+import { Tnt } from './tnt.js';
+import { History } from './history.js';
+import { Hook } from './hook.js';
 import { Quality } from './quality.js';
 import { Inventory } from './ui/inventory.js';
 import { Hud } from './ui/hud.js';
@@ -40,16 +43,19 @@ class Game {
         const textures = createBlockTextures();
         this.world = new World(this.scene, textures);
         this.liquids = new Liquids(this.world);
+        this.history = new History(this.world);
+        this.tnt = new Tnt(this.scene, this.world, textures);
         this.sky = new Sky(this.scene, this.world);
         this.quality = new Quality(this.renderer, this.sky.sun);
         this.player = new Player(this.scene, this.camera, this.world);
+        this.hook = new Hook(this.scene, this.world, this.player);
         this.projectiles = new Projectiles(this.scene, this.world);
         this.mobs = new Mobs(this.scene, this.world, this.projectiles);
         this.powerups = new PowerUps(this.scene, this.world);
         this.particles = new Particles(this.scene);
         this.hud = new Hud();
         this.audio = new Audio();
-        this.weapons = new WeaponRack(this.camera, weapon => this.hud.setWeapon(weapon.label));
+        this.weapons = new WeaponRack(this.camera, tool => this.hud.setWeapon(tool));
         this.toolbar = new Toolbar(textures, block => this.hud.setBlock(block.label));
         this.input = new Input();
         this.menu = new Menu({
@@ -59,10 +65,15 @@ class Game {
             onLoad: text => this.load(text),
             onMusic: () => this.audio.toggleMusic(),
             onSound: () => this.audio.toggleSound(),
+            onMode: () => this.setMode(!this.build),
             onMusicVolume: v => this.audio.setMusicVolume(v),
             onSoundVolume: v => { this.audio.setSoundVolume(v); this.audio.play('select'); }
         });
-        this.inventory = new Inventory(textures, block => this.toolbar.take(block.name), () => this.closeInventory());
+        this.inventory = new Inventory(textures, {
+            onTake: block => this.toolbar.take(block.name),
+            onTool: index => this.weapons.select(index),
+            onClose: () => this.closeInventory()
+        });
         this.gamepad = new GamepadReader(this.input, this.menu, this.inventory);
         this.connect();
 
@@ -79,6 +90,7 @@ class Game {
         this.useCooldown = 0;
         this.placeCooldown = 0;
         this.lastFrame = performance.now();
+        this.build = this.rememberedMode();
         this.restart();
         requestAnimationFrame(() => this.frame());
     }
@@ -101,8 +113,20 @@ class Game {
             menu.show();
         };
         input.onPick = () => {
-            const hit = this.world.raycast(player.eye, player.lookDirection, REACH);
+            const hit = this.world.raycast(player.eye, player.lookDirection, this.reach);
             if (hit) { toolbar.take(BLOCKS[hit.id].item); audio.play('select'); }
+        };
+        input.onUndo = () => {
+            if (!this.build) { hud.toast('UNDO WORKS IN BUILD MODE'); return; }
+            const count = this.history.undo();
+            hud.toast(count ? `${count} BLOCK${count > 1 ? 'S' : ''} BACK` : 'NOTHING TO UNDO');
+            if (count) { player.unstick(); audio.play('place'); }
+        };
+        this.tnt.onLight = at => audio.play('fuse', at);
+        this.tnt.onExplode = (at, power) => {
+            audio.play('blast', at);
+            gamepad.rumble(1, 400);
+            this.explode(at, { radius: power, damage: 12, push: 22, up: 12, self: 55 });
         };
         this.world.onSizzle = (x, y, z) => {
             const at = new THREE.Vector3(x + 0.5, y + 1, z + 0.5);
@@ -112,7 +136,11 @@ class Game {
         input.onFly = () => player.setFlying(!player.flying);
         input.onSelect = i => { toolbar.select(i); audio.play('select'); };
         input.onScroll = step => { toolbar.scroll(step); audio.play('select'); };
-        input.onWeapon = step => { weapons.step(step); audio.play('select'); };
+        input.onWeapon = step => {
+            weapons.step(step);
+            audio.play('select');
+            if (weapons.current.help) hud.toast(`${weapons.current.label.toUpperCase()}: ${weapons.current.help}`);
+        };
         input.onPlaying = playing => {
             audio.start();
             if (playing) {
@@ -142,8 +170,12 @@ class Game {
         };
         projectiles.onFire = (kind, at) => audio.play({ carrot: 'shoot', bomb: 'throw', fireball: 'fire' }[kind], at);
         projectiles.onHitMob = (shot, mob, point) => this.strike(mob, shot.weapon, shot.velocity.clone().normalize(), point);
-        projectiles.onEnd = (shot, point) => {
-            if (shot.kind === 'bomb') this.explode(point, shot.weapon);
+        projectiles.onEnd = (shot, point, block) => {
+            if (block && BLOCKS[block.id].blast) this.tnt.light(block.x, block.y, block.z);
+            if (shot.kind === 'bomb') {
+                audio.play('explode', point);
+                this.explode(point, { ...shot.weapon, damage: this.power(shot.weapon), radius: 2.5, self: 15 });
+            }
             else this.particles.burst(point, shot.kind === 'fireball' ? 0xFF8A00 : 0xFF8C00);
         };
         mobs.onKing = () => {
@@ -160,6 +192,31 @@ class Game {
         };
         mobs.onKill = mob => this.killed(mob);
     }
+
+    // --- Adventure or Build ---
+    // Build mode has no creatures, nothing hurts you, and you reach further.
+    setMode(build) {
+        this.build = build;
+        try { localStorage.setItem('pimcraft-mode', build ? 'build' : 'adventure'); } catch { /* not remembered */ }
+        this.applyMode();
+    }
+
+    rememberedMode() {
+        try { return localStorage.getItem('pimcraft-mode') === 'build'; } catch { return false; }
+    }
+
+    applyMode() {
+        this.player.safe = this.build;
+        this.menu.setMode(this.build);
+        this.hud.setMode(this.build);
+        this.mobs.clear();
+        this.powerups.clear();
+        this.projectiles.clear();
+        if (this.build) this.player.fill(); else this.mobs.populate(this.player);
+        this.updateHud();
+    }
+
+    get reach() { return this.build ? BUILD_REACH : REACH; }
 
     // --- Starting, saving, loading ---
     newWorld() {
@@ -180,6 +237,9 @@ class Game {
         this.particles.clear();
         this.projectiles.clear();
         this.liquids.clear();
+        this.tnt.clear();
+        this.hook.release();
+        this.history.clear();
         this.powerups.clear();
         this.world.unloadAll();
         this.world.update(saved ? saved.x : 0, saved ? saved.z : 0);
@@ -191,14 +251,13 @@ class Game {
             this.player.onHealth('reset');
             this.player.unstick();
         }
-        this.mobs.populate(this.player);
-        this.updateHud();
+        this.applyMode();
         this.sky.update(1, this.player.eye);
         this.world.updateLamps(1, this.player.eye);
     }
 
     save() {
-        downloadSave(createSave(this.world, this.player));
+        downloadSave(createSave(this.world, this.player, this.build));
         this.menu.message('WORLD SAVED', 'good');
     }
 
@@ -211,6 +270,7 @@ class Game {
             this.menu.message('COULD NOT LOAD THAT FILE', 'error');
             return;
         }
+        this.build = data.build;
         this.world.setSeed(data.seed, data.generation);
         this.world.edits = data.edits;
         this.world.noTrees = data.noTrees;
@@ -244,7 +304,9 @@ class Game {
     }
 
     // --- Weapons ---
-    use() {
+    use() { this.history.record('use', () => this.useTool()); }
+
+    useTool() {
         const weapon = this.weapons.current;
         this.useCooldown = weapon.cooldown;
         this.weapons.swing();
@@ -263,7 +325,7 @@ class Game {
         }
 
         // A creature can only be hit when no block is in the way.
-        const block = this.world.raycast(eye, look, REACH);
+        const block = this.world.raycast(eye, look, this.reach);
         const target = this.mobs.raycast(eye, look, Math.min(weapon.reach, block ? block.distance : Infinity));
         if (weapon.kind === 'smash') {
             const distance = target ? target.distance : Math.min(block ? block.distance : Infinity, 3);
@@ -275,7 +337,13 @@ class Game {
             this.strike(target.mob, weapon, look, target.point);
         } else if (weapon.kind === 'tool') {
             if (weapon.mines === 'liquid') this.scoop(eye, look, block);
-            else if (block) this.mine(block, weapon.mines);
+            else if (weapon.mines === 'hook') { if (this.hook.shoot(eye, look)) this.audio.play('hook'); }
+            else if (!block) return;
+            else if (weapon.mines === 'wand') this.extend(block);
+            else if (weapon.mines === 'paint') this.paint(block);
+            else if (weapon.mines === 'light') {
+                if (!this.tnt.light(block.x, block.y, block.z)) this.hud.toast('AIM AT TNT');
+            } else this.mine(block, weapon.mines);
         }
     }
 
@@ -287,25 +355,40 @@ class Game {
         this.mobs.hurt(mob, this.power(weapon), direction, weapon.push, weapon.up);
     }
 
-    // Bombs clear blocks in a small ball, hurt creatures, and sting if you stand close.
-    explode(point, weapon) {
-        const radius = 2.5;
-        this.audio.play('explode', point);
-        for (const color of [0xFFF3B0, 0xFF8A00, 0xFFFFFF, 0xD22B2B]) this.particles.burst(point, color);
-        const cx = Math.floor(point.x), cy = Math.floor(point.y), cz = Math.floor(point.z);
-        for (let x = cx - 3; x <= cx + 3; x++) {
-            for (let y = cy - 3; y <= cy + 3; y++) {
-                for (let z = cz - 3; z <= cz + 3; z++) {
-                    if (Math.hypot(x + 0.5 - point.x, y + 0.5 - point.y, z + 0.5 - point.z) > radius) continue;
+    // Clears a ball of blocks, lights other TNT, hurts creatures, and you if you stand close.
+    // blast: { radius, damage, push, up, self }
+    explode(point, blast) {
+        const { radius } = blast;
+        for (const color of [0xFFF3B0, 0xFF8A00, 0xFFFFFF, 0xD22B2B]) {
+            for (let i = 0; i < Math.min(4, radius / 2); i++) {
+                const spread = () => (Math.random() - 0.5) * radius;
+                this.particles.burst(new THREE.Vector3(point.x + spread(), point.y + spread(), point.z + spread()), color);
+            }
+        }
+        this.history.record('blast', () => this.clearBall(point, radius));
+        this.mobs.hurtAround(point, radius + 1.5, blast.damage, blast.push, blast.up);
+        const body = this.player.eye;
+        body.y -= 0.8;
+        const away = body.distanceTo(point);
+        const reach = radius + 0.5 + (radius > 3 ? 1.5 : 0);
+        if (away < reach) this.player.damage(Math.round(blast.self * (radius > 3 ? 1.15 - away / reach : 1)), point);
+    }
+
+    clearBall(point, radius) {
+        const cx = Math.floor(point.x), cy = Math.floor(point.y), cz = Math.floor(point.z), r = Math.ceil(radius);
+        for (let x = cx - r; x <= cx + r; x++) {
+            for (let y = cy - r; y <= cy + r; y++) {
+                for (let z = cz - r; z <= cz + r; z++) {
+                    // A rough edge looks more like a crater than a clean ball.
+                    const edge = radius > 3 ? Math.random() * 0.9 : 0;
+                    if (Math.hypot(x + 0.5 - point.x, y + 0.5 - point.y, z + 0.5 - point.z) > radius - edge) continue;
                     const id = this.world.get(x, y, z);
-                    if (id !== AIR && !BLOCKS[id].liquid) this.dig(x, y, z);
+                    if (id === AIR || BLOCKS[id].liquid || BLOCKS[id].name === 'obsidian') continue;
+                    if (BLOCKS[id].blast) this.tnt.light(x, y, z, 0.15 + Math.random() * 0.5);
+                    else this.dig(x, y, z);
                 }
             }
         }
-        this.mobs.hurtAround(point, radius + 1.5, this.power(weapon), weapon.push, weapon.up);
-        const body = this.player.eye;
-        body.y -= 0.8;
-        if (body.distanceTo(point) < radius + 0.5) this.player.damage(15, point);
     }
 
     killed(mob) {
@@ -376,22 +459,71 @@ class Game {
         return true;
     }
 
+    // The blocks around this one that are the same and lie in the same surface.
+    surface({ x, y, z, id, normal }, size) {
+        const flat = [0, 1, 2].filter(i => normal[i] === 0);
+        const found = [], seen = new Set(), queue = [[0, 0]];
+        while (queue.length) {
+            const [a, b] = queue.shift();
+            const key = `${a},${b}`;
+            if (seen.has(key) || Math.max(Math.abs(a), Math.abs(b)) > size) continue;
+            seen.add(key);
+            const cell = [x, y, z];
+            cell[flat[0]] += a;
+            cell[flat[1]] += b;
+            if (this.world.get(...cell) !== id) continue;
+            found.push(cell);
+            queue.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]);
+        }
+        return found;
+    }
+
+    // The wand puts a new layer of the same block on top of a surface, up to 5 by 5.
+    extend(hit) {
+        const block = BLOCKS[hit.id];
+        if (block.kind === 'door' || block.support) { this.hud.toast('THE WAND NEEDS A PLAIN BLOCK'); return; }
+        const cells = this.surface(hit, 2)
+            .map(([x, y, z]) => ({ x: x + hit.normal[0], y: y + hit.normal[1], z: z + hit.normal[2], id: hit.id }))
+            .filter(c => {
+                const there = this.world.get(c.x, c.y, c.z);
+                return (there === AIR || BLOCKS[there].liquid) && !this.inTheWay(c);
+            });
+        if (cells.length) this.change(cells, 'magic');
+    }
+
+    // The roller turns up to 3 by 3 blocks into the one you hold.
+    paint(hit) {
+        const to = this.toolbar.block, from = BLOCKS[hit.id];
+        if (to.boxes || to.liquid || from.boxes) { this.hud.toast('THE ROLLER ONLY WORKS WITH WHOLE BLOCKS'); return; }
+        if (to.id === from.id) return;
+        for (const [x, y, z] of this.surface(hit, 1)) this.world.set(x, y, z, to.id);
+        this.particles.burst(hit.point, to.color);
+        this.audio.play('magic', hit.point);
+    }
+
     // The bucket takes water or lava away.
     scoop(eye, look, block) {
-        const hit = this.world.raycast(eye, look, block ? Math.min(REACH, block.distance) : REACH, true);
+        const hit = this.world.raycast(eye, look, block ? Math.min(this.reach, block.distance) : this.reach, true);
         if (!hit || !BLOCKS[hit.id].liquid) return;
         this.world.set(hit.x, hit.y, hit.z, AIR);
         this.particles.burst(hit.point, BLOCKS[hit.id].color);
         this.audio.play('splash', hit.point);
     }
 
-    build() {
+    place() { this.history.record('place', () => this.placeBlock()); }
+
+    placeBlock() {
         this.placeCooldown = ACTION_DELAY;
-        const hit = this.world.raycast(this.player.eye, this.player.lookDirection, REACH);
+        const hit = this.world.raycast(this.player.eye, this.player.lookDirection, this.reach);
         if (!hit) return;
         if (BLOCKS[hit.id].kind === 'door') {
             this.placeCooldown = 0.4;
             this.change(toggledDoor(hit), 'door');
+            return;
+        }
+        if (BLOCKS[hit.id].blast && !BLOCKS[this.toolbar.block.id].blast) {
+            this.placeCooldown = 0.4;
+            this.tnt.light(hit.x, hit.y, hit.z);
             return;
         }
         const wanted = plan(this.world, this.toolbar.block, hit, this.player.yawObject.rotation.y);
@@ -399,12 +531,15 @@ class Game {
         this.change(wanted, this.toolbar.block.liquid ? 'splash' : 'place');
     }
 
+    inTheWay({ x, y, z, id }) {
+        const { player, mobs } = this;
+        return bodyInBlock(BLOCKS[id], x, y, z, player.pos, PLAYER.radius, PLAYER.height)
+            || mobs.list.some(m => bodyInBlock(BLOCKS[id], x, y, z, m.pos, m.half, m.height));
+    }
+
     // Puts blocks in the world, unless somebody is standing there.
     change(cells, sound) {
-        const { player, mobs } = this;
-        const blocked = cells.some(({ x, y, z, id }) => bodyInBlock(BLOCKS[id], x, y, z, player.pos, PLAYER.radius, PLAYER.height)
-            || mobs.list.some(m => bodyInBlock(BLOCKS[id], x, y, z, m.pos, m.half, m.height)));
-        if (blocked) return;
+        if (cells.some(c => this.inTheWay(c))) return;
         for (const { x, y, z, id } of cells) this.world.set(x, y, z, id);
         const { x, y, z } = cells[0];
         this.audio.play(sound, new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5));
@@ -456,22 +591,24 @@ class Game {
         const { input, player } = this;
         const using = input.takeUse();
         if (using && this.useCooldown <= 0) this.use();
-        if (input.takePlace() && this.placeCooldown <= 0) this.build();
+        if (input.takePlace() && this.placeCooldown <= 0) this.place();
 
+        this.hook.update(dt, input);
         player.update(dt, input);
         this.liquids.update(dt);
         animateLiquids(this.time);
         this.world.update(player.pos.x, player.pos.z, CHUNK_BUDGET_MS);
-        if (!this.dead) this.mobs.update(dt, player, this.time);
+        if (!this.dead && !this.build) this.mobs.update(dt, player, this.time);
         if (!this.dead) this.projectiles.update(dt, this.mobs, player);
+        if (!this.dead) this.tnt.update(dt);
         if (this.dead) return this.gameOver();
 
-        this.powerups.update(dt, player);
+        if (!this.build) this.powerups.update(dt, player);
         this.particles.update(dt);
         const speed = player.onGround ? Math.hypot(player.velocity.x, player.velocity.z) : 0;
         this.weapons.update(dt, using, speed);
         const eye = player.eye;
-        const aimed = this.world.raycast(eye, player.lookDirection, REACH);
+        const aimed = this.world.raycast(eye, player.lookDirection, this.reach);
         this.outline.visible = aimed !== null;
         if (aimed) this.frameBlock(aimed);
         this.sky.update(dt, eye);

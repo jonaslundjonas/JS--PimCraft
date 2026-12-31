@@ -28,6 +28,7 @@ export class World {
         this.chunks = new Map();
         this.edits = new Map();         // "cx,cz" -> Map("x,y,z" -> block id)
         this.noTrees = new Set();       // "x,z" of trees that old saves had removed
+        this.onBeforeSet = () => {};    // (x, y, z, old id)
         this.onChange = () => {};       // (x, y, z)
         this.onSizzle = () => {};       // (x, y, z), when water meets lava
         this.last = null;
@@ -100,6 +101,7 @@ export class World {
 
     // A change made by the player: stored in the save and shown at once.
     set(x, y, z, id) {
+        this.onBeforeSet(x, y, z, this.get(x, y, z));
         const cx = chunkCoord(x), cz = chunkCoord(z);
         const key = `${cx},${cz}`;
         if (!this.edits.has(key)) this.edits.set(key, new Map());

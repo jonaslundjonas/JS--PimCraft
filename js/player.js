@@ -17,6 +17,8 @@ export class Player {
         this.flying = false;
         this.onGround = false;
         this.hurtTimer = 0;
+        this.safe = false;                      // Build mode: nothing can hurt you
+        this.pulled = null;                     // speed given by the grappling hook
         this.boosts = { shield: 0, speed: 0, power: 0 };    // seconds left
         this.stepOffset = 0;                    // smooths the camera when stepping up
         this.onHealth = () => {};               // ('hurt' | 'heal' | 'reset')
@@ -76,7 +78,7 @@ export class Player {
 
     // --- Health: everything that hurts or heals goes through these two ---
     damage(amount, from = null, ignoreShield = false) {
-        if (this.hurtTimer > 0 || this.health <= 0) return;
+        if (this.safe || this.hurtTimer > 0 || this.health <= 0) return;
         if (this.boosts.shield > 0 && !ignoreShield) return;
         this.hurtTimer = PLAYER.hurtCooldown;
         this.health = Math.max(0, this.health - amount);
@@ -89,6 +91,11 @@ export class Player {
         }
         this.onHealth('hurt');
         if (this.health <= 0) this.onDeath();
+    }
+
+    fill() {
+        this.health = PLAYER.maxHealth;
+        this.onHealth('reset');
     }
 
     heal(amount) {
@@ -149,6 +156,7 @@ export class Player {
         }
 
         const canStep = !this.flying && ((this.onGround && v.y <= 0) || swimming);
+        if (this.pulled) { v.copy(this.pulled); this.pulled = null; }
         const fallSpeed = -v.y;
         const wasOnGround = this.onGround;
         const { x: oldX, z: oldZ } = this.pos;

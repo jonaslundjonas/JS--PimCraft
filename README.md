@@ -15,6 +15,8 @@ The game is a web app hosted on GitHub Pages only. Everything it needs is in thi
 | `js/input.js`, `js/gamepad.js` | Keyboard and mouse, game controller |
 | `js/weapons.js`, `js/projectiles.js` | Weapons, and everything that flies |
 | `js/powerups.js` | Power-ups |
+| `js/tnt.js`, `js/hook.js` | Lit TNT, the grappling hook |
+| `js/history.js` | Undo in Build mode |
 | `js/sky.js` | Day and night, sun, moon, clouds, fog, fireflies |
 | `js/quality.js` | Lowers the picture quality by itself on slow computers |
 | `js/audio.js` | Sound effects and ambient music, made in the browser |

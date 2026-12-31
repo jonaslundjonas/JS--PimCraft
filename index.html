@@ -23,6 +23,7 @@
             <img id="logo" src="img/logo.svg" alt="PimCraft">
             <p id="menu-message" role="status">LOADING...</p>
             <button class="menu-btn primary" id="playBtn">PLAY</button>
+            <button class="menu-btn" id="modeBtn">Mode: Adventure</button>
             <div class="menu-row">
                 <button class="menu-btn" id="newBtn">New World</button>
                 <button class="menu-btn" id="saveBtn">Save World</button>
@@ -52,8 +53,9 @@
                     <tr><th>R</th><td>Jump</td></tr>
                     <tr><th>SHIFT</th><td>Sprint</td></tr>
                     <tr><th>LEFT CLICK</th><td>Use tool</td></tr>
-                    <tr><th>RIGHT CLICK</th><td>Place / open door</td></tr>
-                    <tr><th>B</th><td>All blocks</td></tr>
+                    <tr><th>RIGHT CLICK</th><td>Place, open, light TNT</td></tr>
+                    <tr><th>B</th><td>Tools and blocks</td></tr>
+                    <tr><th>U</th><td>Undo (Build mode)</td></tr>
                     <tr><th>MIDDLE CLICK</th><td>Copy block</td></tr>
                     <tr><th>X / Z</th><td>Change tool</td></tr>
                     <tr><th>WHEEL, 1-9</th><td>Hotbar slot</td></tr>
@@ -69,8 +71,9 @@
                     <tr><th>A</th><td>Jump / fly up</td></tr>
                     <tr><th>L3</th><td>Sprint</td></tr>
                     <tr><th>RT</th><td>Use tool</td></tr>
-                    <tr><th>LT</th><td>Place / open door</td></tr>
-                    <tr><th>BACK</th><td>All blocks</td></tr>
+                    <tr><th>LT</th><td>Place, open, light TNT</td></tr>
+                    <tr><th>BACK</th><td>Tools and blocks</td></tr>
+                    <tr><th>R3</th><td>Undo (Build mode)</td></tr>
                     <tr><th>X</th><td>Change tool</td></tr>
                     <tr><th>LB / RB</th><td>Hotbar slot</td></tr>
                     <tr><th>Y</th><td>Fly on / off</td></tr>
@@ -85,7 +88,7 @@
 
     <div id="inventory">
         <div id="inventory-panel">
-            <h2>BLOCKS</h2>
+            <h2>INVENTORY</h2>
             <p id="inventory-name"></p>
             <div id="inventory-list"></div>
             <button class="menu-btn small" id="inventoryClose">Close</button>
@@ -97,17 +100,18 @@
 
     <div id="crosshair"></div>
     
-    <div id="health-bar-container">
+    <div id="health-bar-container" class="adventure">
         <div id="health-bar"></div>
     </div>
     
     <div id="ui">
         <div>FPS: <span id="fps">0</span></div>
         <div>Block: <span id="blockName">Grass</span></div>
-        <div>Health: <span id="hp-val">100</span>%</div>
+        <div>Mode: <span id="mode-name">Adventure</span></div>
+        <div class="adventure">Health: <span id="hp-val">100</span>%</div>
         <div>Tool: <span id="weaponName">Pickaxe</span></div>
-        <div>Bunnies: <span id="bunny-count">0</span></div>
-        <div>King in: <span id="king-count">10</span></div>
+        <div class="adventure">Bunnies: <span id="bunny-count">0</span></div>
+        <div class="adventure">King in: <span id="king-count">10</span></div>
         <div>Flying: <span id="fly-status" style="color:yellow">OFF</span></div>
     </div>
 
@@ -116,6 +120,7 @@
     <div id="boss"><div>BUNNY KING</div><div id="boss-track"><div id="boss-bar"></div></div></div>
 
     <div id="toolbar-container">
+        <div class="slot" id="tool-slot"></div>
         <div id="toolbar"></div>
     </div>
 

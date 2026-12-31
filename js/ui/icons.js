@@ -40,3 +40,32 @@ export function drawIcon(block, { canvas: atlas, pixels }) {
     }
     return canvas;
 }
+
+// Draws a tool from the front, from the same parts as the model in your hand.
+export function drawToolIcon(tool) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = SIZE;
+    const ctx = canvas.getContext('2d');
+    const hex = c => '#' + c.toString(16).padStart(6, '0');
+    // Things that point forward (blaster, drill, hook) are drawn from the side.
+    const deep = Math.max(...tool.parts.map(p => p[3]), 0) > 0.3;
+    const boxes = tool.parts.map(([color, w, h, d, x, y, z]) => {
+        const wide = deep ? d : w, at = deep ? z : x;
+        return { color, x0: at - wide / 2, x1: at + wide / 2, y0: y - h / 2, y1: y + h / 2, front: deep ? x + w / 2 : z + d / 2 };
+    }).sort((a, b) => a.front - b.front);
+    const low = k => Math.min(...boxes.map(b => b[k])), high = k => Math.max(...boxes.map(b => b[k]));
+    const width = high('x1') - low('x0'), height = high('y1') - low('y0');
+    const scale = 58 / Math.max(width, height);
+    ctx.translate(SIZE / 2, SIZE / 2);
+    if (height > width * 1.6) ctx.rotate(Math.PI / 5);
+    for (const b of boxes) {
+        const x = (b.x0 - low('x0') - width / 2) * scale, y = (height / 2 - (b.y1 - low('y0'))) * scale;
+        const w = Math.max(3, (b.x1 - b.x0) * scale), h = Math.max(3, (b.y1 - b.y0) * scale);
+        ctx.fillStyle = hex(b.color);
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        ctx.fillRect(x, y + h - 2, w, 2);
+        ctx.fillRect(x + w - 2, y, 2, h);
+    }
+    return canvas;
+}

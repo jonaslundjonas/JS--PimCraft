@@ -320,3 +320,10 @@ input[type=range].pad-selected { outline: 4px solid #ffe066; outline-offset: 2px
 .inventory-item.selected { border-color: #ffe066; background: rgba(255, 224, 102, 0.25); }
 #toolbar-container { width: auto; }
 .slot { width: 48px; height: 48px; }
+
+.build .adventure { display: none; }
+#modeBtn { min-width: 300px; background: #2f6fb0; }
+.build #modeBtn { background: #c2761a; }
+#toolbar-container { display: flex; align-items: center; gap: 12px; }
+#tool-slot { border-color: #9fd0ff; }
+@media (max-height: 620px) { .menu-btn { padding: 10px 14px; margin: 4px; } #menu-message { margin: 8px 0; } #logo { width: min(480px, 90vw); } }

@@ -22,7 +22,7 @@ export class Projectiles {
         }
         this.onFire = () => {};         // (kind, position)
         this.onHitMob = () => {};       // (shot, mob, point)
-        this.onEnd = () => {};          // (shot, point)
+        this.onEnd = () => {};          // (shot, point, block or null)
     }
 
     fire(kind, from, direction, speed, info) {
@@ -63,12 +63,12 @@ export class Projectiles {
             const hit = mobs.raycast(from, direction, reach);
             if (hit) {
                 if (shot.kind !== 'bomb') this.onHitMob(shot, hit.mob, hit.point);
-                this.onEnd(shot, hit.point);
+                this.onEnd(shot, hit.point, null);
                 return false;
             }
         } else if (this.hitsPlayer(from, direction, reach, player)) {
             player.damage(shot.damage, from);
-            this.onEnd(shot, from);
+            this.onEnd(shot, from, null);
             return false;
         }
 
@@ -76,7 +76,7 @@ export class Projectiles {
         shot.mesh.position.copy(end);
         shot.mesh.quaternion.setFromUnitVectors(FORWARD, direction);
         if (block || shot.life <= 0) {
-            this.onEnd(shot, end.clone());
+            this.onEnd(shot, end.clone(), block);
             return false;
         }
         return true;

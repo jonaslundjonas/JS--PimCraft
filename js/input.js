@@ -20,6 +20,7 @@ export class Input {
         this.onAudio = () => {};        // ('music' | 'sound' | 'louder' | 'softer')
         this.onInventory = () => {};
         this.onEscape = () => {};       // while not playing
+        this.onUndo = () => {};
         this.onPick = () => {};         // copy the block you point at
         this.onPlaying = () => {};      // (playing)
 
@@ -75,6 +76,7 @@ export class Input {
         if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
         if (e.code === 'Escape' && this.padPlaying) this.stop();
         this.keys.add(e.code);
+        if (e.code === 'KeyU') this.onUndo();       // hold to undo more
         if (e.repeat) return;
         if (e.code === 'KeyF') this.onFly();
         if (e.code === 'KeyX') this.onWeapon(1);

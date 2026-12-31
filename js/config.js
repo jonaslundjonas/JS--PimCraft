@@ -30,6 +30,7 @@ export const PLAYER = {
 };
 
 export const REACH = 6;                 // for mining and building
+export const BUILD_REACH = 12;          // the same in Build mode
 export const ACTION_DELAY = 0.25;
 export const MOUSE_SENSITIVITY = 0.002;
 

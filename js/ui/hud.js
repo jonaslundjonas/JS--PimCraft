@@ -1,3 +1,5 @@
+import { drawToolIcon } from './icons.js';
+
 const $ = id => document.getElementById(id);
 
 export class Hud {
@@ -33,7 +35,15 @@ export class Hud {
         this.text('king-count', untilKing);
     }
 
-    setWeapon(label) { this.text('weaponName', label); }
+    setWeapon(tool) {
+        this.text('weaponName', tool.label);
+        $('tool-slot').replaceChildren(drawToolIcon(tool));
+    }
+
+    setMode(build) {
+        document.body.classList.toggle('build', build);
+        this.text('mode-name', build ? 'Build' : 'Adventure');
+    }
 
     setBoosts(boosts) {
         this.text('boosts', Object.entries(boosts).filter(([, s]) => s > 0)

@@ -67,6 +67,10 @@ export const TILES = {
     door_up:     { color: '#A8743C', style: 'door', upper: true },
     ladder:      { color: '#A8743C', style: 'ladder' },
     torch:       { color: '#7A5236', style: 'torch' },
+    tnt:         { color: '#D8322A', style: 'tnt' },
+    tnt_top:     { color: '#D8322A', style: 'tnt', top: true },
+    mega_tnt:    { color: '#5B2A9C', style: 'tnt' },
+    mega_tnt_top:{ color: '#5B2A9C', style: 'tnt', top: true },
     // Plants are only decoration: they grow on grass and are not blocks.
     plant_grass:  { plant: 'grass' },
     plant_tall:   { plant: 'tall' },
@@ -76,10 +80,10 @@ export const TILES = {
     plant_shroom: { plant: 'mushroom', color: '#E8413A' }
 };
 
-export const CATEGORIES = ['Building', 'House', 'Nature', 'Light and liquid', 'Colors'];
+export const CATEGORIES = ['Building', 'House', 'Nature', 'Light and liquid', 'Colors', 'Explosives'];
 
 // tiles: one name for all faces, or { top, side, bottom, front }.
-// Optional: light (lamp color), slippery, bouncy, burns, soft (a shovel digs it fast).
+// Optional: light (lamp color), blast (size of the explosion), slippery, bouncy, burns, soft (a shovel digs it fast).
 const ITEMS = [
     // Nature
     { name: 'grass', cat: 2, soft: true, tiles: { top: 'grass_top', side: 'grass_side', bottom: 'dirt' } },
@@ -134,7 +138,9 @@ const ITEMS = [
     { name: 'hay', cat: 2, tiles: { top: 'hay_top', side: 'hay', bottom: 'hay_top' } },
     { name: 'pumpkin', cat: 3, label: 'Pumpkin lantern', layer: 'glow', light: 0xFFA040, tiles: { top: 'pumpkin', side: 'pumpkin_face', bottom: 'pumpkin' } },
     { name: 'roof', cat: 1, label: 'Roof tiles' },
-    { name: 'lamp', cat: 3, layer: 'glow', light: 0xFFF0C8 }
+    { name: 'lamp', cat: 3, layer: 'glow', light: 0xFFF0C8 },
+    { name: 'tnt', cat: 5, label: 'TNT', blast: 4, tiles: { top: 'tnt_top', side: 'tnt', bottom: 'tnt_top' } },
+    { name: 'mega_tnt', cat: 5, label: 'Mega TNT', blast: 7.5, tiles: { top: 'mega_tnt_top', side: 'mega_tnt', bottom: 'mega_tnt_top' } }
 ];
 
 export const AIR = 0;
@@ -163,6 +169,7 @@ function add(def) {
         faces: [side, side, top, bottom, side, side],   // +x -x +y -y +z -z
         color: TILES[def.name === 'grass' || def.name === 'snow_grass' ? top : side].color,
         light: def.light || 0,
+        blast: def.blast || 0,
         boxes,                                      // null for a whole cube
         faceUV: def.faceUV || null,
         solid: def.solid !== false,                 // you cannot walk through it

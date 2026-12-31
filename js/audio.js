@@ -29,6 +29,14 @@ const EFFECTS = {
         s.noise(0.7, 900, 0.8 * v, 90);
         for (let i = 0; i < 7; i++) s.noise(0.03, 3500, 0.25 * v, 3500, 0.15 + Math.random() * 0.5);
     },
+    fuse: (s, v) => s.noise(0.9, 4200, 0.22 * v, 6000),
+    blast: (s, v) => {
+        s.tone('sine', 85, 20, 1.3, v);
+        s.noise(1.4, 1100, 0.95 * v, 50);
+        s.noise(0.12, 4000, 0.6 * v, 800);
+    },
+    hook: (s, v) => { s.tone('square', 500, 900, 0.07, 0.12 * v); s.noise(0.25, 2600, 0.2 * v, 900); },
+    magic: (s, v) => [76, 83, 88].forEach((n, i) => s.tone('sine', NOTE(n), NOTE(n), 0.16, 0.12 * v, i * 0.04)),
     fire: (s, v) => s.noise(0.35, 500, 0.4 * v, 1600),
     jump: (s, v) => s.tone('sine', 210, 340, 0.1, 0.12 * v),
     land: (s, v) => s.noise(0.08, 350, 0.3 * v),

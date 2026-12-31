@@ -216,6 +216,23 @@ function drawTile(ctx, tile) {
                 ctx.fillRect(x, y + 13, 16, 3); ctx.fillRect(x, y, 2, 16);
             }
         }
+    } else if (style === 'tnt') {
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        if (tile.top) {
+            for (let y = 4; y < 64; y += 20) for (let x = 4; x < 64; x += 20) ctx.fillRect(x, y, 16, 16);
+            ctx.fillStyle = '#F3E6CF';
+            for (let y = 9; y < 64; y += 20) for (let x = 9; x < 64; x += 20) ctx.fillRect(x, y, 6, 6);
+        } else {
+            for (let x = 0; x < 64; x += 8) ctx.fillRect(x, 0, 2, 64);
+            ctx.fillStyle = '#F7F2E6';
+            ctx.fillRect(0, 19, 64, 26);
+            ctx.fillStyle = '#1A1024';
+            for (const [x, y, w, h] of [
+                [6, 23, 15, 4], [11, 23, 5, 18],
+                [25, 23, 4, 18], [29, 26, 3, 5], [32, 30, 3, 5], [35, 23, 4, 18],
+                [43, 23, 15, 4], [48, 23, 5, 18]
+            ]) ctx.fillRect(x, y, w, h);
+        }
     } else if (style === 'lamp') {
         ctx.fillStyle = '#6E5030';
         for (const [x, y, w, h] of [[0, 0, 64, 6], [0, 58, 64, 6], [0, 0, 6, 64], [58, 0, 6, 64], [30, 0, 4, 64], [0, 30, 64, 4]]) ctx.fillRect(x, y, w, h);

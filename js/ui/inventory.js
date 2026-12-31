@@ -1,37 +1,45 @@
 import { CATEGORIES, PLACEABLE } from '../world/blocks.js';
-import { drawIcon } from './icons.js';
+import { WEAPONS } from '../weapons.js';
+import { drawIcon, drawToolIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
 
-// The screen with every block. Choosing one puts it in the current hotbar slot.
+// The screen with every tool and block. A tool goes in your hand, a block in
+// the current hotbar slot.
 export class Inventory {
-    constructor(textures, onTake, onClose) {
+    constructor(textures, { onTake, onTool, onClose }) {
         this.open = false;
         this.onTake = onTake;
+        this.onTool = onTool;
         this.onClose = onClose;
         this.items = [];
         this.selected = 0;
+        this.addGroup('Tools and weapons', WEAPONS.map((tool, index) => ({ label: tool.label, help: tool.help, tool: index, icon: drawToolIcon(tool) })));
         for (const [c, title] of CATEGORIES.entries()) {
-            const heading = document.createElement('h3');
-            heading.innerText = title;
-            const grid = document.createElement('div');
-            grid.className = 'inventory-grid';
-            for (const block of PLACEABLE.filter(b => b.category === c)) {
-                const button = document.createElement('button');
-                button.className = 'inventory-item';
-                button.title = button.ariaLabel = block.label;
-                button.append(drawIcon(block, textures));
-                const index = this.items.length;
-                button.addEventListener('mouseenter', () => this.point(index));
-                button.addEventListener('focus', () => this.point(index));
-                button.addEventListener('click', () => this.take(index));
-                grid.append(button);
-                this.items.push({ block, button });
-            }
-            $('inventory-list').append(heading, grid);
+            this.addGroup(title, PLACEABLE.filter(b => b.category === c).map(block => ({ label: block.label, block, icon: drawIcon(block, textures) })));
         }
         $('inventoryClose').addEventListener('click', () => this.onClose());
         this.point(0);
+    }
+
+    addGroup(title, entries) {
+        const heading = document.createElement('h3');
+        heading.innerText = title;
+        const grid = document.createElement('div');
+        grid.className = 'inventory-grid';
+        for (const entry of entries) {
+            const button = entry.button = document.createElement('button');
+            button.className = 'inventory-item';
+            button.title = button.ariaLabel = entry.label;
+            button.append(entry.icon);
+            const index = this.items.length;
+            button.addEventListener('mouseenter', () => this.point(index));
+            button.addEventListener('focus', () => this.point(index));
+            button.addEventListener('click', () => this.take(index));
+            grid.append(button);
+            this.items.push(entry);
+        }
+        $('inventory-list').append(heading, grid);
     }
 
     show() {
@@ -49,11 +57,13 @@ export class Inventory {
         this.items[this.selected].button.classList.remove('selected');
         this.selected = index;
         this.items[index].button.classList.add('selected');
-        $('inventory-name').innerText = this.items[index].block.label;
+        const { label, help } = this.items[index];
+        $('inventory-name').innerText = help ? `${label}: ${help.toLowerCase()}` : label;
     }
 
     take(index = this.selected) {
-        this.onTake(this.items[index].block);
+        const { block, tool } = this.items[index];
+        if (block) this.onTake(block); else this.onTool(tool);
         this.onClose();
     }
 

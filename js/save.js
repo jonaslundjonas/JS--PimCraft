@@ -6,7 +6,7 @@ import { PLAYER } from './config.js';
 // Version 4: adds generation, which says how the landscape is made.
 const VERSION = 4;
 
-export function createSave(world, player) {
+export function createSave(world, player, build = false) {
     const mods = {};
     for (const [chunk, edits] of world.edits) {
         mods[chunk] = [...edits].map(([key, id]) => [key, blockName(id)]);
@@ -16,6 +16,7 @@ export function createSave(world, player) {
         version: VERSION,
         seed: world.terrain.seed,
         generation: world.terrain.generation,
+        mode: build ? 'build' : 'adventure',
         player: {
             position: { x: eye.x, y: eye.y, z: eye.z },
             rotation: { y: player.yawObject.rotation.y, x: player.pitchObject.rotation.x },
@@ -72,6 +73,7 @@ export function readSave(text) {
     const valid = position && [position.x, position.y, position.z].every(Number.isFinite);
     return {
         seed, generation, edits, noTrees,
+        build: data.mode === 'build',
         player: valid ? {
             x: position.x, y: position.y - PLAYER.eyeHeight, z: position.z,
             yaw: number(p.rotation?.y, 0),

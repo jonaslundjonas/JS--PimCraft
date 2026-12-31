@@ -8,7 +8,10 @@ const TIPS = [
     'JELLY BLOCKS ARE VERY BOUNCY',
     'A ROCK WITH EYES IS NOT A ROCK',
     'JUMP WHEN THE KING LANDS',
-    'PRESS B TO SEE EVERY BLOCK',
+    'PRESS B TO SEE EVERY TOOL AND BLOCK',
+    'BUILD MODE HAS NO ENEMIES, AND U TAKES BACK MISTAKES',
+    'RIGHT CLICK TNT TO LIGHT IT, THEN RUN',
+    'ONE TNT LIGHTS THE NEXT',
     'WATER TURNS LAVA INTO STONE',
     'DIAMONDS HIDE DEEP DOWN IN THE CAVES',
     'THE AXE FELLS A WHOLE TREE',
@@ -16,9 +19,10 @@ const TIPS = [
 ];
 
 export class Menu {
-    constructor({ onPlay, onNew, onSave, onLoad, onMusic, onSound, onMusicVolume, onSoundVolume }) {
+    constructor({ onPlay, onNew, onSave, onLoad, onMusic, onSound, onMusicVolume, onSoundVolume, onMode }) {
         const fileInput = $('file-input');
         $('playBtn').addEventListener('click', onPlay);
+        $('modeBtn').addEventListener('click', onMode);
         $('newBtn').addEventListener('click', onNew);
         $('saveBtn').addEventListener('click', onSave);
         $('musicBtn').addEventListener('click', onMusic);
@@ -36,7 +40,7 @@ export class Menu {
 
         // What a controller can choose. Loading is left out: browsers only
         // open a file picker for a mouse or keyboard.
-        this.items = ['playBtn', 'newBtn', 'saveBtn', 'musicBtn', 'musicVolume', 'soundBtn', 'soundVolume', 'helpBtn'].map($);
+        this.items = ['playBtn', 'modeBtn', 'newBtn', 'saveBtn', 'musicBtn', 'musicVolume', 'soundBtn', 'soundVolume', 'helpBtn'].map($);
         this.selected = 0;
         this.tip = Math.floor(Math.random() * TIPS.length);
         this.nextTip();
@@ -83,6 +87,8 @@ export class Menu {
         $('musicBtn').innerText = `Music: ${music ? 'ON' : 'OFF'}`;
         $('soundBtn').innerText = `Sound: ${sound ? 'ON' : 'OFF'}`;
     }
+
+    setMode(build) { $('modeBtn').innerText = build ? 'Mode: Build (no enemies)' : 'Mode: Adventure'; }
 
     // The title view is used until the first game starts.
     setTitle(title) {

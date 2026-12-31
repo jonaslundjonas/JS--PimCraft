@@ -1,6 +1,7 @@
 // To add a weapon: add one entry. kind decides what it does:
 //   tool   mines blocks and hits one creature; mines says how:
-//          one block, a tree, soft ground 3 wide, everything 3 wide, or liquid
+//          one block, a tree, soft ground 3 wide, everything 3 wide, or liquid;
+//          wand, paint, hook and light are explained in help
 //   melee  hits one creature
 //   smash  hits every creature around the point of impact
 //   shoot  fires a carrot        throw  lobs a bomb
@@ -43,6 +44,41 @@ export const WEAPONS = [
             [0xAEB6C2, 0.24, 0.24, 0.24, 0, 0.06, 0], [0xD8DCE2, 0.28, 0.05, 0.28, 0, 0.19, 0],
             [0x2F7FE0, 0.2, 0.02, 0.2, 0, 0.21, 0], [0x5B616C, 0.02, 0.18, 0.02, 0.13, 0.28, 0],
             [0x5B616C, 0.02, 0.18, 0.02, -0.13, 0.28, 0], [0x5B616C, 0.28, 0.02, 0.02, 0, 0.37, 0]
+        ]
+    },
+    {
+        label: 'Builder Wand', kind: 'tool', mines: 'wand', damage: 1, reach: 4, cooldown: 0.35, push: 6, up: 3,
+        help: 'ADDS A WHOLE LAYER OF THE BLOCK YOU POINT AT',
+        parts: [
+            [0x6E4A2E, 0.04, 0.6, 0.04, 0, -0.02, 0], [0xF2B90F, 0.08, 0.05, 0.08, 0, 0.26, 0],
+            [0x40E0FF, 0.13, 0.13, 0.13, 0, 0.36, 0], [0xFFFFFF, 0.05, 0.05, 0.14, -0.02, 0.39, 0]
+        ]
+    },
+    {
+        label: 'Paint Roller', kind: 'tool', mines: 'paint', damage: 1, reach: 4, cooldown: 0.25, push: 6, up: 3,
+        help: 'TURNS BLOCKS INTO THE ONE YOU HOLD',
+        parts: [
+            [0xD22B2B, 0.05, 0.26, 0.05, 0, -0.14, 0], [0x9AA2AE, 0.02, 0.22, 0.02, 0, 0.1, 0],
+            [0x9AA2AE, 0.2, 0.02, 0.02, 0.09, 0.2, 0], [0x9AA2AE, 0.02, 0.12, 0.02, 0.18, 0.25, 0],
+            [0xFF8FC0, 0.34, 0.12, 0.12, 0, 0.34, 0], [0xFFFFFF, 0.02, 0.09, 0.09, -0.18, 0.34, 0]
+        ]
+    },
+    {
+        label: 'Grappling Hook', kind: 'tool', mines: 'hook', damage: 1, reach: 4, cooldown: 0.4, push: 6, up: 3,
+        help: 'SHOOT A WALL AND FLY TO IT. JUMP TO LET GO',
+        parts: [
+            [0x5C4033, 0.07, 0.2, 0.08, 0, -0.06, 0.1], [0x5B616C, 0.1, 0.1, 0.34, 0, 0.08, 0],
+            [0xC4CCD6, 0.04, 0.04, 0.16, 0, 0.08, -0.24], [0xC4CCD6, 0.2, 0.03, 0.03, 0, 0.08, -0.32],
+            [0xC4CCD6, 0.03, 0.2, 0.03, 0, 0.08, -0.32], [0xB8864B, 0.12, 0.12, 0.06, 0, 0.08, 0.1]
+        ]
+    },
+    {
+        label: 'Lighter', kind: 'tool', mines: 'light', damage: 1, reach: 4, cooldown: 0.25, push: 6, up: 3,
+        help: 'LIGHTS TNT FROM A SAFE DISTANCE',
+        parts: [
+            [0xD8322A, 0.14, 0.24, 0.08, 0, 0, 0], [0xC4CCD6, 0.14, 0.1, 0.08, 0, 0.17, 0],
+            [0x5B616C, 0.05, 0.05, 0.09, 0.05, 0.24, 0], [0xFF8A00, 0.06, 0.12, 0.06, -0.02, 0.28, 0],
+            [0xFFE98A, 0.03, 0.07, 0.065, -0.02, 0.27, 0]
         ]
     },
     {
