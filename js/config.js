@@ -45,6 +45,7 @@ export const MOBS = {
     hotdog: { max: 2, after: 0,   spawnPerSecond: 0.3,  despawn: 90, health: 3,  heal: 25 },
     slime:  { max: 3, after: 30,  spawnPerSecond: 0.1,  despawn: 80, health: 4,  damage: 8 },
     chili:  { max: 2, after: 75,  spawnPerSecond: 0.06, despawn: 80, health: 4,  damage: 12 },
+    evilfrog: { max: 2, after: 50, spawnPerSecond: 0.07, despawn: 80, health: 5, damage: 10 },
     shadow: { max: 3, after: 130, spawnPerSecond: 0.08, despawn: 80, health: 4,  damage: 12 },
     golem:  { max: 1, after: 200, spawnPerSecond: 0.04, despawn: 80, health: 16, damage: 25 },
     king:   { health: 40, damage: 20, despawn: 150, bunniesNeeded: 10 },
@@ -52,7 +53,7 @@ export const MOBS = {
     // Friendly animals. Wild ones live in both modes, fish in every lake.
     animals: {
         cow: { health: 4 }, pig: { health: 3 }, sheep: { health: 3 }, llama: { health: 4 },
-        chicken: { health: 1 }, rabbit: { health: 1 }, fish: { health: 1 }
+        chicken: { health: 1 }, rabbit: { health: 1 }, fish: { health: 1 }, frog: { health: 1 }
     },
     wildAnimals: 9,
     wildFish: 9,

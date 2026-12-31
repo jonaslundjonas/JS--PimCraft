@@ -16,6 +16,7 @@ export class StoneGolem extends Mob {
         const flower = this.lambert(0xFF5FA8);
         this.eyes = this.basic(0x223344);
         this.softness = 0.25;
+        this.hopSound = null;
         this.part(stone, [1.04, 0.56, 0.66], [0, 1.36, 0]);
         this.part(dark, [0.78, 0.4, 0.54], [0, 0.92, 0]);
         this.part(dark, [0.52, 0.42, 0.46], [0, 1.84, 0.06]);
@@ -49,10 +50,15 @@ export class StoneGolem extends Mob {
         if (this.onGround && this.jumpTimer <= 0) {
             this.jumpTimer = 0.25;
             this.hopTowards(player.pos, 2.6, 3);
+            this.steps = (this.steps || 0) + 1;
+            if (this.steps % 2) this.mobs.onSound('stomp', this.pos);
         }
         this.touch(player, STATS.damage);
     }
 
-    wake() { this.awake = true; }
+    wake() {
+        if (!this.awake && this.mobs) this.mobs.onSound('growl', this.pos);
+        this.awake = true;
+    }
     onHit() { this.wake(); }
 }

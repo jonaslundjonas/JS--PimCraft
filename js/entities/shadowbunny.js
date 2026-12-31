@@ -20,6 +20,8 @@ export class ShadowBunny extends Mob {
         this.lookForGlow(dt, FEAR_RANGE, 0.15);
         if (this.onGround && this.jumpTimer <= 0) {
             const hunting = this.distanceTo(player.pos) < HUNT_RANGE;
+            if (hunting && !this.hunting) this.mobs.onSound('growl', this.pos);
+            this.hunting = hunting;
             this.jumpTimer = hunting || this.glow ? 0.35 : 1.5 + Math.random();
             if (this.glow) this.hop(this.pos.x - this.glow.x, this.pos.z - this.glow.z, SPEED, 8);
             else if (hunting) this.hopTowards(player.pos, SPEED, 8);

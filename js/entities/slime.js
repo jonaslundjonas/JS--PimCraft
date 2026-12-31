@@ -30,6 +30,7 @@ export class MustardSlime extends Mob {
         this.part(black, [0.3, 0.09, 0.03], [0, 0.2, 0.44]);
         this.part(white, [0.06, 0.05, 0.03], [0.07, 0.215, 0.455]);     // one tooth
         this.softness = 2.4;
+        this.hopSound = 'squish';
         this.mesh.scale.setScalar(size);
     }
 

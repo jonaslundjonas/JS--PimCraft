@@ -1,6 +1,8 @@
 import { CHUNK_SIZE, WORLD_BOTTOM } from '../config.js';
 import { AIR, BLOCKS, ID, LAYERS, liquidHeight, shapeOf } from './blocks.js';
+import { flowOf } from './liquids.js';
 import { SEASONS } from './seasons.js';
+import { LIQUID_TILE } from './textures.js';
 
 const S = CHUNK_SIZE;
 const P = S + 2;                        // the section plus one block around it
@@ -132,23 +134,56 @@ function addShape(o, block, textures, x, y, z, here, color) {
 
 const WHITE = [1, 1, 1];
 
-function addLiquid(o, block, textures, x, y, z, here) {
-    const same = id => id !== AIR && BLOCKS[id].liquid === block.liquid;
-    const covered = same(padded[here + P * P]);
-    const height = covered ? 1 : liquidHeight(block);
-    const tile = textures.uv[block.faces[0]];
-    for (let f = 0; f < 6; f++) {
-        const face = FACES[f];
-        const id = padded[here + face.step];
-        let low = 0;
-        if (face.n[1] > 0) { if (covered) continue; }
-        else if (FULL[id]) continue;
-        else if (same(id)) {
-            if (face.n[1] < 0) continue;
-            low = same(padded[here + face.step + P * P]) ? 1 : liquidHeight(BLOCKS[id]);
-            if (low >= height) continue;        // only show the step down to a lower flow
+// The surface slopes from block to block: every corner takes the average height
+// of the four blocks around it.
+function addLiquid(o, block, x, y, z, world, wx, wy, wz) {
+    const kind = block.liquid;
+    const same = id => id !== AIR && BLOCKS[id].liquid === kind;
+    const id = (dx, dy, dz) => (dx >= -1 && dx <= 1 && dy >= -1 && dy <= 1 ? padded[at(x + dx, y + dy, z + dz)] : world.get(wx + dx, wy + dy, wz + dz));
+    const covered = same(id(0, 1, 0));
+
+    const corner = (cx, cz) => {
+        if (covered) return 1;
+        let sum = 0, weight = 0;
+        for (const dx of [cx - 1, cx]) {
+            for (const dz of [cz - 1, cz]) {
+                if (same(id(dx, 1, dz))) return 1;
+                const n = BLOCKS[id(dx, 0, dz)];
+                if (n && n.liquid === kind) {
+                    // Sources pull the height towards theirs.
+                    const w = n.level === 0 ? 10 : 1;
+                    sum += liquidHeight(n) * w;
+                    weight += w;
+                } else if (!n || !n.solid) weight += 1;
+            }
         }
-        addFace(o, face, tile, x, y, z, [0, low, 0, 1, height, 1], null, 1, WHITE);
+        return Math.max(0.02, sum / weight);
+    };
+    const high = [corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)];      // by x + 2 z
+    const [fx, fz] = flowOf(world.getter, wx, wy, wz);
+
+    for (const face of FACES) {
+        const [nx, ny, nz] = face.n;
+        const next = id(nx, ny, nz);
+        if (ny > 0 ? covered : same(next) || FULL[next]) continue;
+        const v = o.pos.length / 3;
+        for (const p of face.c) {
+            const top = high[p[0] + 2 * p[2]];
+            // A hair inside the block, so it never flickers against a glass wall.
+            const inset = 0.002;
+            o.pos.push(x + p[0] - nx * inset, y + (p[1] ? top : 0), z + p[2] - nz * inset);
+            o.nor.push(nx, ny, nz);
+            o.col.push(1, 1, 1);
+            if (ny) {
+                o.uv.push((wx + p[0]) / LIQUID_TILE, -(wz + p[2]) / LIQUID_TILE);
+                o.flow.push(fx, -fz);
+            } else {
+                // Down the sides it always runs downwards.
+                o.uv.push(((nx ? wz + p[2] : wx + p[0])) / LIQUID_TILE, (wy + (p[1] ? top : 0)) / LIQUID_TILE);
+                o.flow.push(0, -1.6);
+            }
+        }
+        o.idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
     }
 }
 
@@ -168,7 +203,7 @@ export function buildSection(world, chunk, sy, textures, deep) {
     };
     fillPadded(world, chunk, data, y0);
     const out = {};
-    for (const layer of LAYERS) out[layer] = { pos: [], nor: [], uv: [], col: [], idx: [] };
+    for (const layer of LAYERS) out[layer] = { pos: [], nor: [], uv: [], col: [], idx: [], flow: [] };
     const color = [1, 1, 1];
     const shade = [1, 1, 1, 1];
 
@@ -180,7 +215,7 @@ export function buildSection(world, chunk, sy, textures, deep) {
                 const block = BLOCKS[id];
                 const o = out[block.layer];
                 const here = at(x, y, z);
-                if (block.liquid) { addLiquid(o, block, textures, x, y, z, here); continue; }
+                if (block.liquid) { addLiquid(o, block, x, y, z, world, chunk.x0 + x, y0 + y, chunk.z0 + z); continue; }
                 if (block.boxes) { addShape(o, block, textures, x, y, z, here, WHITE); continue; }
                 let tinted = false;
 
@@ -239,12 +274,13 @@ export function buildSection(world, chunk, sy, textures, deep) {
         geometry.setAttribute('normal', new THREE.Float32BufferAttribute(o.nor, 3));
         geometry.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2));
         geometry.setAttribute('color', new THREE.Float32BufferAttribute(o.col, 3));
+        if (o.flow.length) geometry.setAttribute('flow', new THREE.Float32BufferAttribute(o.flow, 2));
         geometry.setIndex(o.idx);
         geometry.computeBoundingSphere();
         const mesh = new THREE.Mesh(geometry, textures.materials[layer]);
         mesh.position.set(chunk.x0, y0, chunk.z0);
         mesh.castShadow = !deep && (layer === 'opaque' || layer === 'glass');
-        mesh.receiveShadow = layer !== 'glow';
+        mesh.receiveShadow = layer !== 'glow' && layer !== 'lava';
         mesh.matrixAutoUpdate = false;
         mesh.updateMatrix();
         meshes.push(mesh);

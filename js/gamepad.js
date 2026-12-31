@@ -107,10 +107,13 @@ export class GamepadReader {
             else if (pressed(B.B) || pressed(B.BACK) || pressed(B.START)) inventory.onClose();
             return;
         }
-        if (go && dy) menu.moveSelection(dy);
-        if (go && dx) menu.sideways(dx);
+        if (go) menu.move(dx, dy);
         if (pressed(B.START)) input.playWithPad();
-        else if (pressed(B.A)) menu.chooseSelection(() => input.playWithPad());
+        else if (pressed(B.B)) menu.help(false);
+        else if (pressed(B.A)) {
+            if (menu.playSelected) input.playWithPad();
+            else menu.choose();
+        }
     }
 
     rumble(strength, ms) {

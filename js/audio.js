@@ -1,58 +1,13 @@
+import { SOUNDS } from './sounds.js';
+import { RATE, rnd } from './synth.js';
 import { SHUFFLE_SECONDS, TRACKS, TRACK_NAMES } from './tracks.js';
 
 // All sound is made in the browser: there are no audio files.
 const STORE = 'pimcraft-audio';
 const NOTE = n => 440 * Math.pow(2, (n - 69) / 12);
 
-// Each effect gets (synth, volume). tone() and noise() are described below.
-const EFFECTS = {
-    mine: (s, v, pitch = 1) => { s.noise(0.09, 900 * pitch, 0.5 * v); s.tone('square', 170 * pitch, 70 * pitch, 0.07, 0.12 * v); },
-    place: (s, v) => { s.tone('sine', 190, 120, 0.09, 0.4 * v); s.noise(0.04, 1500, 0.2 * v); },
-    swing: (s, v) => s.noise(0.12, 1800, 0.12 * v, 500),
-    hit: (s, v) => { s.tone('square', 320, 110, 0.1, 0.2 * v); s.noise(0.06, 2400, 0.3 * v); },
-    kill: (s, v) => { s.tone('triangle', 520, 90, 0.28, 0.35 * v); s.noise(0.15, 1200, 0.2 * v); },
-    smash: (s, v) => { s.tone('sine', 120, 38, 0.35, 0.8 * v); s.noise(0.2, 500, 0.5 * v); },
-    shoot: (s, v) => { s.tone('triangle', 260, 760, 0.09, 0.3 * v); s.noise(0.05, 3000, 0.15 * v); },
-    throw: (s, v) => s.tone('sine', 300, 520, 0.16, 0.25 * v),
-    explode: (s, v) => {
-        s.tone('sine', 110, 28, 0.7, 0.9 * v);
-        s.noise(0.7, 900, 0.8 * v, 90);
-        for (let i = 0; i < 7; i++) s.noise(0.03, 3500, 0.25 * v, 3500, 0.15 + Math.random() * 0.5);
-    },
-    // Animals.
-    cow: (s, v) => { s.tone('sawtooth', 130, 165, 0.35, 0.07 * v); s.tone('sawtooth', 165, 105, 0.7, 0.08 * v, 0.3); },
-    pig: (s, v) => { for (let i = 0; i < 2; i++) { s.tone('sawtooth', 210, 120, 0.12, 0.07 * v, i * 0.17); s.noise(0.1, 700, 0.12 * v, 400, i * 0.17); } },
-    sheep: (s, v) => { for (let i = 0; i < 6; i++) s.tone('square', 330 - i * 6, 300 - i * 6, 0.075, 0.045 * v, i * 0.075); },
-    chicken: (s, v) => [0, 0.13, 0.24, 0.42].forEach((t, i) => s.tone('square', i === 3 ? 620 : 480, i === 3 ? 820 : 400, i === 3 ? 0.2 : 0.06, 0.05 * v, t)),
-    rabbit: (s, v) => s.tone('sine', 1100, 1500, 0.07, 0.07 * v),
-    llama: (s, v) => { s.tone('triangle', 260, 420, 0.25, 0.12 * v); s.tone('triangle', 420, 220, 0.45, 0.12 * v, 0.24); },
-    fish: (s, v) => s.noise(0.2, 1800, 0.25 * v, 600),
-    chirp: (s, v) => { for (let i = 0; i < 3 + Math.floor(Math.random() * 3); i++) s.tone('sine', 2400 + Math.random() * 900, 3300 + Math.random() * 500, 0.07, 0.05 * v, i * 0.12); },
-    fuse: (s, v) => s.noise(0.9, 4200, 0.22 * v, 6000),
-    blast: (s, v) => {
-        s.tone('sine', 85, 20, 1.3, v);
-        s.noise(1.4, 1100, 0.95 * v, 50);
-        s.noise(0.12, 4000, 0.6 * v, 800);
-    },
-    hook: (s, v) => { s.tone('square', 500, 900, 0.07, 0.12 * v); s.noise(0.25, 2600, 0.2 * v, 900); },
-    magic: (s, v) => [76, 83, 88].forEach((n, i) => s.tone('sine', NOTE(n), NOTE(n), 0.16, 0.12 * v, i * 0.04)),
-    fire: (s, v) => s.noise(0.35, 500, 0.4 * v, 1600),
-    jump: (s, v) => s.tone('sine', 210, 340, 0.1, 0.12 * v),
-    land: (s, v) => s.noise(0.08, 350, 0.3 * v),
-    step: (s, v) => s.noise(0.045, 500 + Math.random() * 300, 0.1 * v),
-    door: (s, v) => { s.tone('square', 130, 95, 0.09, 0.12 * v); s.noise(0.12, 700, 0.35 * v, 300); s.noise(0.05, 1400, 0.3 * v, 1400, 0.12); },
-    splash: (s, v) => { s.noise(0.4, 2400, 0.4 * v, 500); s.tone('sine', 300, 120, 0.2, 0.15 * v); },
-    sizzle: (s, v) => s.noise(0.7, 5000, 0.25 * v, 2500),
-    chop: (s, v) => { for (let i = 0; i < 4; i++) { s.noise(0.08, 900 - i * 120, 0.45 * v, 400, i * 0.07); s.tone('square', 150 - i * 18, 70, 0.08, 0.14 * v, i * 0.07); } },
-    bounce: (s, v) => s.tone('sine', 140, 560, 0.28, 0.35 * v),
-    hurt: (s, v) => { s.tone('sawtooth', 240, 90, 0.22, 0.22 * v); s.noise(0.1, 800, 0.2 * v); },
-    heal: (s, v) => [72, 76, 79].forEach((n, i) => s.tone('sine', NOTE(n), NOTE(n), 0.22, 0.2 * v, i * 0.07)),
-    boost: (s, v) => [67, 72, 76, 84].forEach((n, i) => s.tone('triangle', NOTE(n), NOTE(n), 0.2, 0.2 * v, i * 0.06)),
-    king: (s, v) => { s.tone('sawtooth', 90, 45, 1.3, 0.35 * v); [45, 52, 57].forEach((n, i) => s.tone('square', NOTE(n), NOTE(n), 0.35, 0.1 * v, i * 0.3)); },
-    victory: (s, v) => [60, 64, 67, 72, 76, 79].forEach((n, i) => s.tone('triangle', NOTE(n), NOTE(n), 0.4, 0.22 * v, i * 0.11)),
-    dead: (s, v) => [64, 60, 57, 52].forEach((n, i) => s.tone('triangle', NOTE(n), NOTE(n - 1), 0.4, 0.25 * v, i * 0.18)),
-    select: (s, v) => s.tone('sine', 620, 620, 0.03, 0.08 * v)
-};
+const MAX_VOICES = 30;
+const HEARING = 42;             // blocks
 
 export class Audio {
     constructor() {
@@ -70,6 +25,11 @@ export class Audio {
         this.playingSince = 0;
         this.bus = null;                // everything the current track is connected to
         this.ear = null;                // where the player is, for distance
+        this.yaw = 0;                   // which way the player looks, for left and right
+        this.bank = {};                 // finished sounds: name -> list of buffers
+        this.lastPlayed = {};
+        this.voices = 0;
+        this.nature = { bird: 4, night: 2, water: 1, deep: 5 };     // seconds until the next one
         this.onChange = () => {};
         try {
             const saved = JSON.parse(localStorage.getItem(STORE)) || {};
@@ -101,9 +61,19 @@ export class Audio {
         const limiter = c.createDynamicsCompressor();
         limiter.connect(c.destination);
 
+        // Effects go through a filter (dull under water) and partly into an echo (caves).
         this.effects = c.createGain();
         this.effects.gain.value = this.sound ? this.soundVolume : 0;
         this.effects.connect(limiter);
+        this.muffle = c.createBiquadFilter();
+        this.muffle.type = 'lowpass';
+        this.muffle.frequency.value = 20000;
+        this.muffle.connect(this.effects);
+        this.echo = c.createConvolver();
+        this.echo.buffer = this.space(1.9);
+        this.echoLevel = c.createGain();
+        this.echoLevel.gain.value = 0.05;
+        this.muffle.connect(this.echoLevel).connect(this.echo).connect(this.effects);
 
         this.musicOut = c.createGain();
         this.musicOut.gain.value = 0;
@@ -119,14 +89,11 @@ export class Audio {
         this.warmth.connect(this.reverb);
         this.reverb.connect(wet).connect(this.musicOut);
 
-        this.hiss = c.createBuffer(1, c.sampleRate, c.sampleRate);
-        const data = this.hiss.getChannelData(0);
-        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-
         this.startTrack(this.track === 'shuffle' ? TRACK_NAMES[Math.floor(Math.random() * TRACK_NAMES.length)] : this.track);
         this.fadeMusic();
         this.compose();
         setInterval(() => this.compose(), 1000);
+        this.prepare();
     }
 
     // --- On and off ---
@@ -179,52 +146,104 @@ export class Audio {
     }
 
     // --- Effects ---
-    // at: where it happens. Further away is quieter; nothing is heard past 40 blocks.
-    play(name, at = null, detail = undefined) {
-        if (!this.sound || !this.context || this.context.state !== 'running') return;
-        let volume = 1;
-        if (at && this.ear) {
-            volume = 1 - Math.hypot(at.x - this.ear.x, at.y - this.ear.y, at.z - this.ear.z) / 40;
-            if (volume <= 0) return;
-            volume *= volume;
+    // Makes all sounds in small steps, so the game never waits for it.
+    prepare() {
+        // First one version of everything, then the variations.
+        const todo = [];
+        for (let round = 0; round < 6; round++) {
+            for (const [name, { count }] of Object.entries(SOUNDS)) if (round < count) todo.push([name, round]);
         }
-        EFFECTS[name](this, volume, detail);
+        const work = () => {
+            const until = performance.now() + 6;
+            while (todo.length && performance.now() < until) {
+                const [name, round] = todo.shift();
+                if ((this.bank[name]?.length || 0) <= round) this.makeOne(name);
+            }
+            if (todo.length) setTimeout(work, 12);
+        };
+        work();
     }
 
-    // A note that slides from one pitch to another.
-    tone(type, from, to, seconds, volume, delay = 0) {
-        const c = this.context, t = c.currentTime + delay;
-        const osc = c.createOscillator();
-        osc.type = type;
-        osc.frequency.setValueAtTime(from, t);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + seconds);
-        osc.connect(this.envelope(volume, seconds, t));
-        osc.start(t);
-        osc.stop(t + seconds + 0.02);
+    makeOne(name) {
+        const made = this.bank[name] ||= [];
+        if (made.length >= SOUNDS[name].count) return;
+        const samples = SOUNDS[name].make();
+        const buffer = this.context.createBuffer(1, samples.length, RATE);
+        buffer.copyToChannel(samples, 0);
+        made.push(buffer);
     }
 
-    // Filtered noise: thuds, whooshes and crackles.
-    noise(seconds, from, volume, to = from, delay = 0) {
-        const c = this.context, t = c.currentTime + delay;
+    // at: where it happens. It gets quieter and duller with distance, and comes
+    // from the left or right. material: 'wood', 'stone'... for steps and blocks.
+    play(name, at = null, material = null, loudness = 1) {
+        const c = this.context;
+        if (!this.sound || !c || c.state !== 'running' || this.voices >= MAX_VOICES) return;
+        const key = material ? `${name}-${material}` : name;
+        const sound = SOUNDS[key];
+        if (!sound) { console.warn('No sound', key); return; }
+        const now = c.currentTime;
+        if (now - (this.lastPlayed[key] || -1) < 0.03) return;       // the same thing twice at once
+        this.lastPlayed[key] = now;
+
+        let volume = sound.level * loudness, pan = 0, far = 0;
+        if (at && this.ear) {
+            const dx = at.x - this.ear.x, dy = at.y - this.ear.y, dz = at.z - this.ear.z;
+            const distance = Math.hypot(dx, dy, dz);
+            far = distance / HEARING;
+            if (far >= 1) return;
+            volume *= Math.pow(1 - far, 1.7);
+            const side = (dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw)) / Math.max(1.5, distance);
+            pan = Math.max(-0.85, Math.min(0.85, side));
+        }
+        if (!this.bank[key]?.length) this.makeOne(key);
+        const made = this.bank[key];
         const source = c.createBufferSource();
-        source.buffer = this.hiss;
-        source.loop = true;
-        const filter = c.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(from, t);
-        filter.frequency.exponentialRampToValueAtTime(to, t + seconds);
-        source.connect(filter).connect(this.envelope(volume, seconds, t));
-        source.start(t, Math.random() * 0.9);
-        source.stop(t + seconds + 0.02);
+        source.buffer = made[Math.floor(Math.random() * made.length)];
+        source.playbackRate.value = 1 + rnd(0.055);
+        const gain = c.createGain();
+        gain.gain.value = volume * (1 + rnd(0.1));
+        let last = source.connect(gain);
+        if (far > 0.25) {
+            const air = c.createBiquadFilter();
+            air.type = 'lowpass';
+            air.frequency.value = 14000 * Math.pow(1 - far, 1.6) + 500;
+            last = last.connect(air);
+        }
+        if (c.createStereoPanner) {
+            const side = c.createStereoPanner();
+            side.pan.value = pan;
+            last = last.connect(side);
+        }
+        last.connect(this.muffle);
+        this.voices++;
+        source.onended = () => { this.voices--; last.disconnect(); };
+        source.start();
     }
 
-    envelope(volume, seconds, t) {
-        const gain = this.context.createGain();
-        gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), t + 0.005);
-        gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
-        gain.connect(this.effects);
-        return gain;
+    // The sounds of the land. where: { night, dark, swimming, birds, water, position }
+    ambience(dt, where) {
+        const n = this.nature, { ear } = this;
+        if (!ear) return;
+        const near = (r, up = 0) => ({ x: ear.x + rnd(r), y: ear.y + up, z: ear.z + rnd(r) });
+        for (const k in n) n[k] -= dt;
+        if (n.bird <= 0) {
+            n.bird = rnd(2.5, 8);
+            if (where.birds && where.night < 0.35 && where.dark < 0.25) this.play('chirp', near(22, 7));
+        }
+        if (n.night <= 0) {
+            const dusk = where.night > 0.5 && where.dark < 0.3;
+            n.night = rnd(0.7, 2.2);
+            if (dusk) this.play(Math.random() < 0.05 ? 'owl' : 'cricket', near(16));
+        }
+        if (n.water <= 0) {
+            n.water = rnd(1.2, 2.6);
+            if (where.water) this.play('lap', where.water);
+            if (where.lava) this.play('bubble', where.lava);
+        }
+        if (n.deep <= 0) {
+            n.deep = rnd(2, 7);
+            if (where.dark > 0.5) this.play(Math.random() < 0.2 ? 'rumble' : 'drip', near(12, 3));
+        }
     }
 
     // --- Ambient music: never the same twice ---
@@ -377,11 +396,19 @@ export class Audio {
         return buffer;
     }
 
-    // Called every frame: the music gets darker as you dig down.
-    update(eye, darkness) {
+    // Called every frame: where the ears are, and what is around them.
+    update(eye, yaw, darkness, swimming) {
         this.ear = eye;
-        if (!this.context || Math.abs(darkness - (this.depth || 0)) < 0.05) return;
+        this.yaw = yaw;
+        if (!this.context) return;
+        const now = this.context.currentTime;
+        if (swimming !== this.swimming) {
+            this.swimming = swimming;
+            this.muffle.frequency.setTargetAtTime(swimming ? 520 : 20000, now, 0.08);
+        }
+        if (Math.abs(darkness - (this.depth || 0)) < 0.05) return;
         this.depth = darkness;
-        this.warmth.frequency.setTargetAtTime(this.brightness, this.context.currentTime, 1);
+        this.echoLevel.gain.setTargetAtTime(0.05 + 0.5 * darkness, now, 0.4);
+        this.warmth.frequency.setTargetAtTime(this.brightness, now, 1);     // darker music deep down
     }
 }

@@ -7,18 +7,19 @@ import { ChiliSpitter } from './chili.js';
 import { ShadowBunny } from './shadowbunny.js';
 import { StoneGolem } from './golem.js';
 import { BunnyKing } from './bunnyking.js';
-import { Chicken, Cow, Llama, Pig, Rabbit, Sheep } from './farm.js';
+import { EvilFrog } from './evilfrog.js';
+import { Chicken, Cow, Frog, Llama, Pig, Rabbit, Sheep } from './farm.js';
 import { Fish } from './fish.js';
 
 // Friendly animals. The names are used in saves and in the inventory.
-export const ANIMALS = { cow: Cow, pig: Pig, sheep: Sheep, chicken: Chicken, rabbit: Rabbit, llama: Llama, fish: Fish };
+export const ANIMALS = { cow: Cow, pig: Pig, sheep: Sheep, chicken: Chicken, rabbit: Rabbit, llama: Llama, frog: Frog, fish: Fish };
 const ANIMAL_NAME = new Map(Object.entries(ANIMALS).map(([name, type]) => [type, name]));
 // Who lives where; other places have a bit of everything.
 const HOMES = {
     desert: ['llama', 'rabbit'], mesa: ['llama', 'rabbit'], tundra: ['rabbit', 'sheep'], taiga: ['rabbit', 'sheep', 'llama'],
-    jungle: ['chicken', 'pig'], savanna: ['cow', 'llama', 'chicken'], swamp: ['pig', 'cow', 'chicken']
+    jungle: ['chicken', 'pig', 'frog'], savanna: ['cow', 'llama', 'chicken'], swamp: ['frog', 'frog', 'pig', 'cow']
 };
-const ANYWHERE = ['cow', 'pig', 'sheep', 'chicken', 'rabbit'];
+const ANYWHERE = ['cow', 'pig', 'sheep', 'chicken', 'rabbit', 'frog'];
 
 // To add an enemy: write its class and add one line here.
 const KINDS = [
@@ -26,6 +27,7 @@ const KINDS = [
     { type: HotDog, rules: MOBS.hotdog },
     { type: MustardSlime, rules: MOBS.slime },
     { type: ChiliSpitter, rules: MOBS.chili },
+    { type: EvilFrog, rules: MOBS.evilfrog },
     { type: ShadowBunny, rules: MOBS.shadow },
     { type: StoneGolem, rules: MOBS.golem }
 ];
@@ -43,6 +45,7 @@ export class Mobs {
         this.onSlam = () => {};         // (position)
         this.onKing = () => {};
         this.onVoice = () => {};        // (mob)
+        this.onSound = () => {};        // (name, position)
     }
 
     get wild() { return this.list.filter(m => ANIMAL_NAME.has(m.constructor) && !m.kept); }

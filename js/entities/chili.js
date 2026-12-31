@@ -49,6 +49,7 @@ export class ChiliSpitter extends Mob {
             this.fireTimer = 0.5;
             if (this.canSee(player)) {
                 this.fireTimer = 2.4;
+                this.mobs.onSound('spit', this.pos);
                 const mouth = new THREE.Vector3(this.pos.x, this.pos.y + 0.95, this.pos.z);
                 const aim = player.eye.sub(mouth);
                 aim.y -= 0.5;

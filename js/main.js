@@ -65,7 +65,7 @@ class Game {
         this.toolbar = new Toolbar(textures, block => this.hud.setBlock(block.label));
         this.input = new Input();
         this.menu = new Menu({
-            onPlay: () => this.input.capture(),
+            onPlay: () => { this.menu.message('STARTING...'); this.input.capture(); },
             onNew: () => this.newWorld(),
             onSave: () => this.save(),
             onLoad: text => this.load(text),
@@ -144,7 +144,7 @@ class Game {
             if (!this.build) { hud.toast('UNDO WORKS IN BUILD MODE'); return; }
             const count = this.history.undo();
             hud.toast(count ? `${count} BLOCK${count > 1 ? 'S' : ''} BACK` : 'NOTHING TO UNDO');
-            if (count) { player.unstick(); audio.play('place'); }
+            if (count) { player.unstick(); audio.play('place', null, 'wood'); }
         };
         this.tnt.onLight = at => audio.play('fuse', at);
         this.tnt.onExplode = (at, power) => {
@@ -180,6 +180,8 @@ class Game {
             else menu.show();
             this.wantInventory = false;
         };
+        input.onMenuKey = e => !this.inventory.open && menu.key(e);
+        input.onRefused = () => { menu.message('CLICK PLAY ONCE MORE'); menu.show(); };
         input.onInventoryKey = e => this.inventory.open && this.inventory.key(e);
         gamepad.isFlying = () => player.flying;
         gamepad.onConnect = () => {
@@ -193,7 +195,11 @@ class Game {
         };
         player.onFlying = flying => hud.setFlying(flying);
         player.onDeath = () => { this.dead = true; };
-        player.onMove = kind => audio.play(kind);
+        player.onMove = kind => {
+            if (kind !== 'step' && kind !== 'land') { audio.play(kind); return; }
+            const material = this.world.blockUnder(player.pos)?.material;
+            if (material) audio.play(kind, null, material);
+        };
         powerups.onPickup = kind => {
             hud.toast(kind.message);
             if (!kind.food) audio.play('boost');
@@ -210,7 +216,7 @@ class Game {
         };
         mobs.onKing = () => {
             hud.toast('THE BUNNY KING IS COMING!');
-            audio.play('king');
+            audio.play('king', null);
         };
         mobs.onSlam = pos => {
             audio.play('smash', pos);
@@ -222,7 +228,7 @@ class Game {
         };
         mobs.onKill = mob => this.killed(mob);
         mobs.onVoice = mob => audio.play(mob.voice, mob.pos);
-        this.birds.onCall = at => audio.play('chirp', at);
+        mobs.onSound = (name, at) => audio.play(name, at);
     }
 
     // --- Adventure or Build ---
@@ -481,7 +487,7 @@ class Game {
         const block = BLOCKS[id];
         this.particles.burst(point, block.color);
         if (how === 'tree' && block.log && this.fell(x, y, z, id)) return;
-        this.audio.play('mine', point, 0.7 + id % 7 * 0.12);
+        if (block.material) this.audio.play('mine', point, block.material);
 
         const wide = how === 'wide' || (how === 'soft' && block.soft);
         if (!wide) { this.dig(x, y, z); return; }
@@ -625,7 +631,8 @@ class Game {
         if (cells.some(c => this.inTheWay(c))) return;
         for (const { x, y, z, id } of cells) this.world.set(x, y, z, id);
         const { x, y, z } = cells[0];
-        this.audio.play(sound, new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5));
+        const { material } = BLOCKS[cells[0].id];
+        this.audio.play(sound, new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5), sound === 'place' ? material || 'stone' : null);
     }
 
     // --- Loop ---
@@ -708,8 +715,31 @@ class Game {
         this.sky.update(dt, eye);
         this.world.updateLamps(dt, eye, 0.45 + 0.55 * Math.max(this.sky.night, this.sky.darkness));
         this.scenery(dt, eye);
-        this.audio.update(eye, this.sky.darkness);
+        this.audio.update(eye, player.yawObject.rotation.y, this.sky.darkness, this.sky.liquid !== null);
+        this.listen(dt, eye);
         this.updateHud();
+    }
+
+    // Finds out now and then which sounds of nature belong here.
+    listen(dt, eye) {
+        this.listenTimer = (this.listenTimer || 0) - dt;
+        if (this.listenTimer <= 0) {
+            this.listenTimer = 1;
+            const find = kind => {
+                for (let r = 2; r <= 14; r += 3) {
+                    for (let i = 0; i < 8; i++) {
+                        const a = (i + r) * 0.785, x = Math.floor(eye.x + Math.cos(a) * r), z = Math.floor(eye.z + Math.sin(a) * r);
+                        for (const y of [Math.floor(eye.y) - 2, Math.floor(eye.y) - 4, Math.floor(eye.y)]) {
+                            if (BLOCKS[this.world.get(x, y, z)]?.liquid === kind) return { x, y, z };
+                        }
+                    }
+                }
+                return null;
+            };
+            const land = this.world.terrain.biome?.(Math.floor(eye.x), Math.floor(eye.z));
+            this.around = { water: find('water'), lava: find('lava'), birds: !['desert', 'mesa', 'tundra'].includes(land) };
+        }
+        this.audio.ambience(dt, { ...this.around, night: this.sky.night, dark: this.sky.darkness });
     }
 
     // Birds and falling snow or leaves, in the game and behind the title.

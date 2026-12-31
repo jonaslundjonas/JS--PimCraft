@@ -145,9 +145,53 @@ export class Rabbit extends Animal {
         this.velocity.x = this.velocity.z = 0;
         if (moving && this.jumpTimer <= 0) {
             this.jumpTimer = this.panic > 0 ? 0.12 : 0.5 + Math.random() * 0.6;
-            this.hop(Math.sin(this.heading), Math.cos(this.heading), this.panic > 0 ? 6 : 2.6, 6);
+            this.hop(Math.sin(this.heading), Math.cos(this.heading), this.panic > 0 ? 6 : 2.6, this.leap || 6);
         }
     }
 
     pose() { for (const ear of this.ears) ear.rotation.x = this.onGround ? -0.1 : -0.1 - this.velocity.y * 0.06; }
+}
+
+// Sits, croaks and makes big leaps. At home on land and in the water.
+export function buildFrog(mob, { skin, belly, eyes, spots }) {
+    const s = mob.lambert(skin), b = mob.lambert(belly), d = mob.lambert(spots), e = mob.basic(eyes), black = mob.basic(0x111111);
+    mob.part(s, [0.46, 0.2, 0.5], [0, 0.2, -0.02]);
+    mob.part(s, [0.4, 0.12, 0.34], [0, 0.32, 0.06]);
+    mob.part(b, [0.4, 0.08, 0.46], [0, 0.1, 0]);
+    mob.part(black, [0.36, 0.02, 0.02], [0, 0.22, 0.236]);
+    for (const [x, z] of [[0.1, -0.14], [-0.12, -0.06], [0.02, 0.0]]) mob.part(d, [0.1, 0.02, 0.1], [x, 0.305, z - 0.04]);
+    mob.throat = mob.part(b, [0.26, 0.12, 0.08], [0, 0.13, 0.24]);
+    const legs = [];
+    for (const side of [1, -1]) {
+        mob.part(s, [0.14, 0.14, 0.14], [0.13 * side, 0.41, 0.13]);
+        mob.blinkers.push(mob.part(e, [0.1, 0.1, 0.03], [0.14 * side, 0.42, 0.205]));
+        mob.blinkers.push(mob.part(black, [0.04, 0.08, 0.03], [0.14 * side, 0.42, 0.215]));
+        legs.push(mob.part(s, [0.14, 0.18, 0.34], [0.26 * side, 0.12, -0.14]));
+        mob.part(d, [0.16, 0.04, 0.24], [0.28 * side, 0.02, -0.04]);
+        mob.part(s, [0.08, 0.16, 0.08], [0.18 * side, 0.08, 0.2]);
+        mob.part(d, [0.14, 0.03, 0.14], [0.19 * side, 0.015, 0.25]);
+    }
+    let breath = Math.random() * 6;
+    mob.pose = () => {
+        breath += 0.09;
+        mob.throat.scale.set(1, 1 + Math.max(0, Math.sin(breath)) * 0.7, 1 + Math.max(0, Math.sin(breath)) * 0.9);
+        for (const leg of legs) leg.rotation.x = mob.onGround ? 0 : -0.9;
+    };
+}
+
+export class Frog extends Rabbit {
+    constructor(world, x, y, z) {
+        super(world, x, y, z);
+        // The same way of moving as a rabbit, in another body.
+        this.body.clear();
+        this.blinkers = [];
+        this.food = 'froglegs';
+        this.voice = 'frog';
+        this.height = 0.5;
+        this.half = 0.24;
+        this.hitWidth = 0.7;
+        this.amphibious = true;
+        this.leap = 7;
+        buildFrog(this, { skin: pick([0x5DB53C, 0x3F9A46, 0x8AA83A, 0x2F8F7A]), belly: 0xEDEBB8, eyes: 0xFFD23F, spots: 0x3C7A2A });
+    }
 }

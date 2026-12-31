@@ -90,6 +90,7 @@ const FACES = {
     chicken: [['#FFFFFF', [[1, 1, 6, 6]]], ['#E8203A', [[3, 0, 2, 1], [3, 6, 2, 2]]], ['#F2A51F', [[2, 4, 4, 2]]], ['#111111', [[2, 3, 1, 1], [5, 3, 1, 1]]]],
     rabbit:  [['#A8784E', [[1, 3, 6, 5], [1, 0, 2, 4], [5, 0, 2, 4]]], ['#F0C7B0', [[2, 1, 1, 2], [5, 1, 1, 2]]], ['#F4EBDD', [[3, 6, 2, 2]]], ['#111111', [[2, 5, 1, 1], [5, 5, 1, 1]]], ['#E88A9A', [[3, 6, 2, 1]]]],
     llama:   [['#D9B98A', [[1, 2, 6, 6], [1, 0, 1, 2], [6, 0, 1, 2]]], ['#F4E6C8', [[2, 5, 4, 3]]], ['#111111', [[2, 4, 1, 1], [5, 4, 1, 1], [3, 6, 2, 1]]], ['#D22B2B', [[1, 2, 6, 1]]]],
+    frog:    [['#5DB53C', [[0, 3, 8, 5], [1, 1, 2, 2], [5, 1, 2, 2]]], ['#F4F0C8', [[1, 6, 6, 2]]], ['#111111', [[1, 2, 1, 1], [6, 2, 1, 1], [1, 5, 6, 1]]], ['#8FDB5E', [[2, 3, 4, 1]]]],
     fish:    [['#FF8A2A', [[1, 2, 5, 4], [6, 1, 2, 2], [6, 5, 2, 2], [5, 3, 2, 2]]], ['#FFFFFF', [[3, 2, 1, 4]]], ['#111111', [[2, 3, 1, 1]]]]
 };
 function drawAnimal(ctx, animal) {
@@ -378,22 +379,63 @@ function lampsIgnoreShadow(material) {
     return material;
 }
 
-// Lets the surface of the water move gently.
+// --- Liquids: one large picture that repeats over several blocks and drifts
+// along with the current ---
 const time = { value: 0 };
 export function animateLiquids(seconds) { time.value = seconds; }
 
-function waves(material) {
+export const LIQUID_TILE = 4;           // blocks per repeat
+
+function liquidPicture(base, layers) {
+    const size = 256, canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, size, size);
+    for (const { count, colors, width, height } of layers) {
+        for (let i = 0; i < count; i++) {
+            ctx.fillStyle = colors[i % colors.length];
+            const w = width * (0.5 + Math.random()), h = height * (0.5 + Math.random());
+            const x = Math.random() * size, y = Math.random() * size;
+            // Drawn again across the edges, so the repeat does not show.
+            for (const dx of [0, -size]) {
+                for (const dy of [0, -size]) {
+                    const px = Math.round((x + dx) / 4) * 4, py = Math.round((y + dy) / 4) * 4;
+                    const pw = Math.max(4, Math.round(w / 4) * 4), ph = Math.max(4, Math.round(h / 4) * 4);
+                    ctx.fillRect(px, py, pw, ph);
+                    ctx.fillRect(px + 4, py - 4, Math.max(4, pw - 8), ph + 8);
+                }
+            }
+        }
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.magFilter = THREE.NearestFilter;
+    map.minFilter = THREE.NearestMipmapLinearFilter;
+    return map;
+}
+
+// speed: how fast the current carries the picture. swell: height of the waves.
+function flowing(material, speed, swell) {
     const before = material.onBeforeCompile;
-    material.onBeforeCompile = shader => {
-        before(shader);
+    material.onBeforeCompile = (shader, renderer) => {
+        if (before) before(shader, renderer);
         shader.uniforms.time = time;
-        shader.vertexShader = 'uniform float time;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
-            #include <begin_vertex>
-            if (normal.y > 0.5) {
-                vec3 at = (modelMatrix * vec4(position, 1.0)).xyz;
-                transformed.y += sin(at.x * 0.9 + time * 1.6) * 0.035 + cos(at.z * 0.7 + time * 1.2) * 0.035;
-            }`);
+        shader.vertexShader = 'uniform float time;\nattribute vec2 flow;\n' + shader.vertexShader
+            .replace('#include <uv_vertex>', `
+                #include <uv_vertex>
+                // A standing surface drifts slowly to and fro.
+                vUv += flow.x == 0.0 && flow.y == 0.0
+                    ? vec2(sin(time * 0.25), cos(time * 0.19)) * 0.06 : -flow * time * ${speed.toFixed(2)};`)
+            .replace('#include <begin_vertex>', `
+                #include <begin_vertex>
+                if (normal.y > 0.5) {
+                    vec3 at = (modelMatrix * vec4(position, 1.0)).xyz;
+                    transformed.y += (sin(at.x * 0.9 + time * 1.6) + cos(at.z * 0.7 + time * 1.2)) * ${swell.toFixed(3)};
+                }`);
     };
+    // Otherwise three.js would reuse the shader of a material that looks the same.
+    material.customProgramCacheKey = () => `flowing-${speed}-${swell}`;
     return material;
 }
 
@@ -436,9 +478,22 @@ export function createBlockTextures() {
         glass: lampsIgnoreShadow(new THREE.MeshLambertMaterial({
             map, vertexColors: true, transparent: true, side: THREE.DoubleSide, alphaTest: 0.02
         })),
-        liquid: waves(lampsIgnoreShadow(new THREE.MeshLambertMaterial({
-            map, vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false
-        }))),
+        liquid: flowing(lampsIgnoreShadow(new THREE.MeshLambertMaterial({
+            map: liquidPicture('#2F7FE0', [
+                { count: 60, colors: ['rgba(20,70,190,0.35)', 'rgba(70,160,250,0.3)'], width: 60, height: 14 },
+                { count: 46, colors: ['rgba(130,200,255,0.4)', 'rgba(20,80,200,0.3)'], width: 34, height: 6 },
+                { count: 20, colors: ['rgba(255,255,255,0.5)'], width: 20, height: 2 }
+            ]),
+            vertexColors: true, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false
+        })), 0.32, 0.018),
+        lava: flowing(new THREE.MeshBasicMaterial({
+            map: liquidPicture('#E8520A', [
+                { count: 46, colors: ['#C93A06', '#F2720F', '#A82C04'], width: 46, height: 26 },
+                { count: 40, colors: ['#FF9A1C', '#F2720F'], width: 30, height: 12 },
+                { count: 26, colors: ['#FFD040', '#FFE98A'], width: 16, height: 6 }
+            ]),
+            side: THREE.DoubleSide
+        }), 0.09, 0.012),
         cutout: lampsIgnoreShadow(new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: 0.5 })),
         glow: new THREE.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0xFFFFFF, emissiveIntensity: 0.8 })
     };

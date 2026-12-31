@@ -19,7 +19,8 @@ The game is a web app hosted on GitHub Pages only. Everything it needs is in thi
 | `js/history.js` | Undo in Build mode |
 | `js/sky.js` | Day and night, sun, moon, clouds, fog, fireflies |
 | `js/quality.js` | Lowers the picture quality by itself on slow computers |
-| `js/audio.js`, `js/tracks.js` | Sound effects and ambient music, made in the browser. Add a track in `tracks.js` |
+| `js/sounds.js`, `js/synth.js` | How every sound effect is made, and the tools for it |
+| `js/audio.js`, `js/tracks.js` | Plays the effects (stereo, distance, echo) and the ambient music |
 | `js/save.js` | World files (reads the old version 2 files too) |
 | `js/world/` | Blocks, textures, terrain, chunks, meshes, collision |
 | `js/entities/` | Enemies one per file, friendly animals in `farm.js` and `fish.js`. `mob.js` is the base, `spawner.js` decides what appears |

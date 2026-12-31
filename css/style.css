@@ -211,6 +211,7 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    justify-content: safe center;       /* on a small screen: scroll, do not cut off the top */
     overflow-y: auto;
     color: white;
     text-align: center;
@@ -224,7 +225,7 @@ body {
 }
 .title #ui, .title #crosshair, .title #health-bar-container, .title #toolbar-container { display: none; }
 
-#menu { display: flex; flex-direction: column; align-items: center; padding: 8px 16px; }
+#menu { display: flex; flex-direction: column; align-items: center; flex: none; padding: 8px 16px; }
 #logo {
     width: min(720px, 90vw, 105vh);
     height: auto;
@@ -235,13 +236,14 @@ body {
     0%, 100% { transform: translateY(0); }
     50% { transform: translateY(-8px); }
 }
-#menu-message { min-height: 16px; margin: 14px 0 12px; font-size: 12px; color: #ffe9a8; text-shadow: 2px 2px 0 #1a1024; }
+#menu-message { height: 16px; line-height: 16px; white-space: nowrap; margin: 14px 0 12px; font-size: 12px; color: #ffe9a8; text-shadow: 2px 2px 0 #1a1024; }
 #menu-message.error { color: #ff9a9a; }
 #menu-message.good { color: #a6ff9a; }
-#tip { min-height: 16px; margin: 18px 0 0; font-size: 11px; line-height: 1.5; color: #ffffff; text-shadow: 2px 2px 0 #1a1024; }
+#tip { height: 34px; margin: 18px 0 0; font-size: 11px; line-height: 17px; color: #ffffff; text-shadow: 2px 2px 0 #1a1024; }
 
 .menu-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; }
 .menu-btn {
+    box-sizing: border-box;
     margin: 6px;
     padding: 13px 18px;
     font-family: inherit;
@@ -254,8 +256,16 @@ body {
     box-shadow: inset 3px 3px 0 rgba(255, 255, 255, 0.28), inset -3px -5px 0 rgba(0, 0, 0, 0.28);
 }
 .menu-btn:hover { filter: brightness(1.18); }
-.menu-btn:active { transform: translateY(2px); box-shadow: inset 3px 3px 0 rgba(0, 0, 0, 0.3); }
-.menu-btn:focus-visible, .menu-btn.pad-selected { outline: 4px solid #ffe066; outline-offset: 2px; }
+/* A pressed button must not move: then a click near its edge would miss. */
+.menu-btn:active { filter: brightness(0.9); box-shadow: inset 3px 5px 0 rgba(0, 0, 0, 0.35); }
+.menu-btn:focus-visible, .menu-btn.selected { outline: 4px solid #ffe066; outline-offset: 0; }
+.loading .menu-btn, .loading input[type=range] { opacity: 0.5; pointer-events: none; }
+/* Wide enough for the longest text, so nothing moves when a text changes. */
+#modeBtn, #seasonBtn { width: 364px; }
+#newBtn, #saveBtn, #loadBtn { width: 238px; }
+#musicBtn, #soundBtn { width: 146px; }
+#trackBtn { width: 236px; }
+#helpBtn { width: 146px; }
 .menu-btn.primary { min-width: 300px; padding: 20px 40px; font-size: 24px; background: #3f9a38; }
 .menu-btn.small { padding: 10px 14px; font-size: 10px; background: #40375f; }
 
@@ -283,7 +293,7 @@ body {
 
 .volume { display: flex; flex-direction: column; align-items: center; }
 input[type=range] { width: 120px; height: 18px; margin: 2px 8px; accent-color: #ffd23f; cursor: pointer; }
-input[type=range].pad-selected { outline: 4px solid #ffe066; outline-offset: 2px; }
+input[type=range]:focus-visible, input[type=range].selected { outline: 4px solid #ffe066; outline-offset: 0; }
 
 #liquid-overlay { position: fixed; inset: 0; display: none; pointer-events: none; z-index: 4; }
 #liquid-overlay.water { display: block; background: rgba(20, 80, 190, 0.32); }

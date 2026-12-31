@@ -40,6 +40,7 @@ export class Mob {
         this.squash = 0;
         this.blinkers = [];                     // eyes that close now and then
         this.blinkTimer = Math.random() * 4;
+        this.hopSound = 'hop';
         this.pos = this.mesh.position;          // middle of the feet
         this.pos.set(x, y, z);
         this.velocity = new THREE.Vector3();
@@ -109,7 +110,7 @@ export class Mob {
         for (let y = y0 + 1; y >= y0 - 3; y--) {
             const id = this.world.get(x, y, z);
             if (id === AIR) continue;
-            if (BLOCKS[id].liquid) return true;
+            if (BLOCKS[id].liquid) return !(this.amphibious && BLOCKS[id].liquid === 'water');
             if (BLOCKS[id].solid) return y0 - y - 1 > drop;
         }
         return drop < 4;
@@ -141,6 +142,7 @@ export class Mob {
         this.velocity.y = this.blocked ? Math.max(up, MOBS.climbJump) : up;
         this.blocked = false;
         this.onGround = false;
+        if (this.hopSound) this.mobs.onSound(this.hopSound, this.pos);
         this.face(dx, dz);
     }
 
@@ -217,9 +219,15 @@ export class Mob {
             }
         }
         const [x, z] = this.shore || [0, 0];
-        this.velocity.x = x * 2.4;
-        this.velocity.z = z * 2.4;
-        if (this.shore) { this.face(x, z); this.heading = Math.atan2(x, z); }
+        const [pushX, pushZ] = this.world.currentAt(this.pos.x, this.pos.y + this.height * 0.6, this.pos.z);
+        this.velocity.x = x * 2.4 + pushX * 1.2;
+        this.velocity.z = z * 2.4 + pushZ * 1.2;
+        if (this.shore) {
+            this.face(x, z);
+            this.heading = Math.atan2(x, z);
+            this.plan = 'walk';                 // animals keep going until they are well ashore
+            this.planTimer = 1;
+        }
         return true;
     }
 

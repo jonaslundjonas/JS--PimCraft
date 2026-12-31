@@ -100,6 +100,7 @@ export const TILES = {
     egg_rabbit:  { animal: 'rabbit' },
     egg_llama:   { animal: 'llama' },
     egg_fish:    { animal: 'fish' },
+    egg_frog:    { animal: 'frog' },
     plant_dead:   { plant: 'dead' },
     plant_fern:   { plant: 'fern' },
     // Plants are only decoration: they grow on grass and are not blocks.
@@ -193,13 +194,27 @@ const ITEMS = [
 ];
 
 export const AIR = 0;
-export const LAYERS = ['opaque', 'glass', 'glow', 'cutout', 'liquid'];
+export const LAYERS = ['opaque', 'glass', 'glow', 'cutout', 'liquid', 'lava'];
 
 // Ids are only used in memory. Saves store names, so the order may change.
 export const BLOCKS = [null];
 export const ID = { air: AIR };
 
 const NICE = name => { const s = name.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
+
+// Which sounds a block makes.
+function materialOf({ name, tiles, layer = 'opaque', log, leafy, soft, liquid }) {
+    const what = typeof tiles === 'string' ? tiles : name;
+    if (liquid || name.startsWith('egg_')) return null;
+    if (/^snow/.test(what)) return 'snow';
+    if (/^(grass|dirt)$/.test(what)) return 'grass';
+    if (soft) return 'sand';
+    if (leafy || what === 'hay') return 'leaf';
+    if (name === 'jelly') return 'jelly';
+    if (log || /planks|door|ladder|torch|fence_white|bookshelf|tnt|pumpkin/.test(what)) return 'wood';
+    if (/^(gold|iron|diamond)$/.test(what)) return 'metal';
+    return layer === 'glass' || layer === 'glow' ? 'glass' : 'stone';
+}
 
 function add(def) {
     if (BLOCKS.length > 255) throw new Error('Too many blocks: ids are stored in one byte');
@@ -215,6 +230,7 @@ function add(def) {
         category: def.cat ?? -1,                    // -1: not shown in the inventory
         item: def.item || def.name,                 // what you hold to place this
         layer,
+        material: materialOf(def),                  // for the sounds; null makes none
         faces: [side, side, top, bottom, side, side],   // +x -x +y -y +z -z
         color: TILES[def.name === 'grass' || def.name === 'snow_grass' ? top : side].color || '#ffffff',
         light: def.light || 0,
@@ -348,14 +364,16 @@ export function wallsOf(block, get, x, y, z) {
 }
 
 // Animals sit in the inventory like blocks, but come alive when placed.
-for (const animal of ['cow', 'pig', 'sheep', 'chicken', 'rabbit', 'llama', 'fish']) {
+for (const animal of ['cow', 'pig', 'sheep', 'chicken', 'rabbit', 'llama', 'frog', 'fish']) {
     add({ name: `egg_${animal}`, label: NICE(animal), cat: 6, kind: 'egg', animal, solid: false, layer: 'cutout', flatIcon: [`egg_${animal}`] });
 }
 
 // Liquids: a source never runs dry; flows get lower the further they run.
+// levels: how far it runs. look: how far it searches for an edge to run to.
+// endless: two sources next to each other make a third.
 export const LIQUIDS = {
-    water: { levels: 5, delay: 0.16, layer: 'liquid', cat: 7 },
-    lava: { levels: 3, delay: 0.5, layer: 'glow', cat: 7, light: 0xFF6A00, burns: true }
+    water: { levels: 7, delay: 0.2, look: 4, endless: true, layer: 'liquid', cat: 7 },
+    lava: { levels: 3, delay: 0.8, look: 2, layer: 'lava', cat: 7, light: 0xFF6A00, burns: true }
 };
 for (const [name, l] of Object.entries(LIQUIDS)) {
     for (let level = 0; level <= l.levels; level++) {
@@ -364,7 +382,7 @@ for (const [name, l] of Object.entries(LIQUIDS)) {
 }
 // How high the surface stands, 0..1.
 export function liquidHeight(block) {
-    return block.level === 0 ? 0.88 : 0.12 + 0.7 * block.level / LIQUIDS[block.liquid].levels;
+    return block.level === 0 ? 0.88 : 0.88 * block.level / (LIQUIDS[block.liquid].levels + 1);
 }
 
 // What can be chosen in the inventory, by category.

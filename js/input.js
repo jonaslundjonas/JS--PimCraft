@@ -21,6 +21,8 @@ export class Input {
         this.onInventory = () => {};
         this.onEscape = () => {};       // while not playing
         this.onInventoryKey = () => false;  // (event), true when the inventory used it
+        this.onMenuKey = () => false;       // (event), true when the menu used it
+        this.onRefused = () => {};      // the browser would not give the mouse
         this.onUndo = () => {};
         this.onPick = () => {};         // copy the block you point at
         this.onPlaying = () => {};      // (playing)
@@ -63,7 +65,9 @@ export class Input {
     get enabled() { return this.locked || this.padPlaying; }
 
     keyDown(e) {
+        const menuKey = !this.enabled && !e.metaKey && !e.ctrlKey && !e.altKey;
         if (e.repeat && !this.enabled && this.onInventoryKey(e)) { e.preventDefault(); return; }
+        if (menuKey && this.onMenuKey(e)) { e.preventDefault(); return; }
         if (!e.repeat && !e.metaKey && !e.ctrlKey) {        // these work in the menu too
             if (!this.enabled && e.code !== 'KeyB' && this.onInventoryKey(e)) { e.preventDefault(); return; }
             if (e.code === 'KeyM') this.onAudio('music');
@@ -99,14 +103,27 @@ export class Input {
     clearPad() { Object.assign(this.pad, PAD_IDLE); }
 
     changed() {
+        this.captureTurn = (this.captureTurn || 0) + 1;     // no longer waiting for the mouse
         this.release();
         this.onPlaying(this.enabled);
     }
 
+    // Browsers refuse a new capture for about a second after Esc, so it keeps
+    // asking for a moment instead of ignoring the click.
     capture() {
-        // Browsers refuse a new capture for about a second after Esc.
-        const request = document.body.requestPointerLock();
-        if (request && request.catch) request.catch(() => {});
+        const turn = this.captureTurn = (this.captureTurn || 0) + 1;
+        const until = performance.now() + 2500;
+        const again = () => {
+            if (turn !== this.captureTurn || this.enabled) return;
+            if (performance.now() > until || !document.hasFocus()) { this.onRefused(); return; }
+            setTimeout(ask, 150);
+        };
+        const ask = () => {
+            if (turn !== this.captureTurn || this.enabled) return;
+            const request = document.body.requestPointerLock();
+            if (request && request.catch) request.catch(again);
+        };
+        ask();
     }
 
     // Browsers do not let a controller capture the mouse, so it plays without.

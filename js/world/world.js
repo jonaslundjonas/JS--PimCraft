@@ -3,6 +3,7 @@ import { AIR, BLOCKS, ID, liquidHeight, shapeOf } from './blocks.js';
 import { createTerrain, chunkCoord } from './terrain.js';
 import { Chunk } from './chunk.js';
 import { buildSection } from './mesher.js';
+import { flowOf } from './liquids.js';
 
 const DATA_DISTANCE = RENDER_DISTANCE + 1;   // one extra ring, so chunk borders mesh correctly
 const isDeep = sy => (sy + 1) * CHUNK_SIZE <= DEEP_Y;
@@ -101,6 +102,9 @@ export class World {
         const full = above && above.liquid === BLOCKS[id].liquid;
         return full || y - Math.floor(y) < liquidHeight(BLOCKS[id]) ? BLOCKS[id].liquid : null;
     }
+
+    // Which way the liquid at a point pushes, as [x, z].
+    currentAt(x, y, z) { return flowOf(this.getter, Math.floor(x), Math.floor(y), Math.floor(z)); }
 
     // True when the topmost thing here is ground you can stand on.
     isDry(x, z) {

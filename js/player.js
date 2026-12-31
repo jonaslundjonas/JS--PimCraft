@@ -129,8 +129,11 @@ export class Player {
         const speed = base * (swimming ? (liquid === 'lava' ? 0.35 : 0.6) : 1) * (this.boosts.speed > 0 ? PLAYER.speedBoost : 1);
         const yaw = this.yawObject.rotation.y;
         const sin = Math.sin(yaw), cos = Math.cos(yaw);
-        const wishX = (right * cos - forward * sin) * speed;
-        const wishZ = (-right * sin - forward * cos) * speed;
+        // The current takes you along.
+        const [pushX, pushZ] = swimming ? this.world.currentAt(this.pos.x, this.pos.y + 0.5, this.pos.z) : [0, 0];
+        const push = liquid === 'lava' ? 0.6 : 2.2;
+        const wishX = (right * cos - forward * sin) * speed + pushX * push;
+        const wishZ = (-right * sin - forward * cos) * speed + pushZ * push;
         const blend = 1 - Math.exp(-(ground?.slippery ? PLAYER.iceResponse : PLAYER.response) * dt);
         const v = this.velocity;
         v.x += (wishX - v.x) * blend;
@@ -171,6 +174,10 @@ export class Player {
         if (this.onGround && !this.flying) {
             this.walked += Math.hypot(this.pos.x - oldX, this.pos.z - oldZ);
             if (this.walked > 2.6) { this.walked = 0; this.onMove('step'); }
+        }
+        if (swimming && Math.hypot(v.x, v.z) > 1.5) {
+            this.strokes = (this.strokes || 0) - dt;
+            if (this.strokes <= 0) { this.strokes = 0.75; this.onMove('stroke'); }
         }
         if (touchesBlock(this.world, this.pos, PLAYER.radius, PLAYER.height, b => b.burns)) {
             this.damage(PLAYER.lavaDamage);

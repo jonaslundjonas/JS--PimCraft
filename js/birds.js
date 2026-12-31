@@ -7,8 +7,6 @@ export class Birds {
     constructor(scene, world) {
         this.world = world;
         this.time = 0;
-        this.onCall = () => {};         // (position)
-        this.callTimer = 6;
         this.birds = [];
         this.flocks = Array.from({ length: FLOCKS }, () => ({
             x: Math.random() * AREA, z: Math.random() * AREA, high: 20 + Math.random() * 16,
@@ -60,13 +58,6 @@ export class Birds {
             const ground = this.world.terrain.surface(Math.floor(f.px), Math.floor(f.pz));
             f.y += (ground + f.high - f.y) * Math.min(1, dt * 0.5);
         }
-        this.callTimer -= dt;
-        if (this.callTimer <= 0) {
-            this.callTimer = 5 + Math.random() * 12;
-            const f = this.flocks[Math.floor(Math.random() * FLOCKS)];
-            this.onCall({ x: f.px, y: f.y, z: f.pz });
-        }
-
         const put = (mesh, index, x, y, z, w, h, d, tilt = 0) => {
             const { limb } = this;
             limb.position.set(x, y, z);
