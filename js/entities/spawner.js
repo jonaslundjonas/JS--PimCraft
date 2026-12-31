@@ -7,8 +7,20 @@ import { ChiliSpitter } from './chili.js';
 import { ShadowBunny } from './shadowbunny.js';
 import { StoneGolem } from './golem.js';
 import { BunnyKing } from './bunnyking.js';
+import { Chicken, Cow, Llama, Pig, Rabbit, Sheep } from './farm.js';
+import { Fish } from './fish.js';
 
-// To add a creature: write its class and add one line here.
+// Friendly animals. The names are used in saves and in the inventory.
+export const ANIMALS = { cow: Cow, pig: Pig, sheep: Sheep, chicken: Chicken, rabbit: Rabbit, llama: Llama, fish: Fish };
+const ANIMAL_NAME = new Map(Object.entries(ANIMALS).map(([name, type]) => [type, name]));
+// Who lives where; other places have a bit of everything.
+const HOMES = {
+    desert: ['llama', 'rabbit'], mesa: ['llama', 'rabbit'], tundra: ['rabbit', 'sheep'], taiga: ['rabbit', 'sheep', 'llama'],
+    jungle: ['chicken', 'pig'], savanna: ['cow', 'llama', 'chicken'], swamp: ['pig', 'cow', 'chicken']
+};
+const ANYWHERE = ['cow', 'pig', 'sheep', 'chicken', 'rabbit'];
+
+// To add an enemy: write its class and add one line here.
 const KINDS = [
     { type: Bunny, rules: MOBS.bunny },
     { type: HotDog, rules: MOBS.hotdog },
@@ -30,16 +42,22 @@ export class Mobs {
         this.onKill = () => {};         // (mob)
         this.onSlam = () => {};         // (position)
         this.onKing = () => {};
+        this.onVoice = () => {};        // (mob)
     }
+
+    get wild() { return this.list.filter(m => ANIMAL_NAME.has(m.constructor) && !m.kept); }
+    get placed() { return this.list.filter(m => m.kept); }
 
     count(type) { return this.list.filter(m => m.constructor === type).length; }
     get bunnyCount() { return this.count(Bunny); }
     get king() { return this.list.find(m => m instanceof BunnyKing) || null; }
     get untilKing() { return Math.max(0, MOBS.king.bunniesNeeded - this.hunted); }
 
-    clear() {
-        this.list.forEach(m => m.dispose());
-        this.list = [];
+    // Animals you placed can stay, for example when only the mode changes.
+    clear(keepPlaced = false) {
+        const stay = keepPlaced ? this.placed : [];
+        this.list.forEach(m => { if (!stay.includes(m)) m.dispose(); });
+        this.list = stay;
         this.age = 0;
         this.hunted = 0;
     }
@@ -49,6 +67,7 @@ export class Mobs {
             if (rules.after > 0) continue;
             for (let i = 0; i < rules.max; i++) this.spawn(type, player);
         }
+        for (let i = 0; i < MOBS.wildAnimals; i++) this.spawnWild(player, 12);
     }
 
     add(mob) {
@@ -74,6 +93,50 @@ export class Mobs {
         return null;
     }
 
+    spawnWild(player, min = MOBS.spawnMin) {
+        const { terrain } = this.world;
+        const biome = terrain.biome ? terrain.biome(Math.floor(player.pos.x), Math.floor(player.pos.z)) : '';
+        const names = HOMES[biome] || ANYWHERE;
+        return this.spawn(ANIMALS[names[Math.floor(Math.random() * names.length)]], player, min);
+    }
+
+    spawnFish(player) {
+        for (let attempt = 0; attempt < 12; attempt++) {
+            const angle = Math.random() * Math.PI * 2, distance = 6 + Math.random() * 40;
+            const x = Math.floor(player.pos.x + Math.cos(angle) * distance), z = Math.floor(player.pos.z + Math.sin(angle) * distance);
+            if (!this.world.isLoaded(x, z)) continue;
+            const top = this.world.topOf(x, z) - 1;
+            const wet = y => this.world.liquidAt(x + 0.5, y + 0.5, z + 0.5) === 'water';
+            if (!wet(top) || !wet(top - 1)) continue;
+            let deep = 1;
+            while (deep < 7 && wet(top - deep - 1)) deep++;
+            return this.add(new Fish(this.world, x + 0.5, top - Math.random() * (deep - 0.5) - 0.3, z + 0.5));
+        }
+        return null;
+    }
+
+    // An animal put down by the player. Returns null when there is no room.
+    place(name, x, y, z) {
+        const mob = new ANIMALS[name](this.world, x, y, z);
+        const wrong = name === 'fish' ? this.world.liquidAt(x, y + 0.2, z) !== 'water' : this.isStuck(mob);
+        if (wrong) { mob.dispose(); return null; }
+        mob.kept = true;
+        return this.add(mob);
+    }
+
+    // The placed animals, for the save file.
+    describePlaced() {
+        return this.placed.map(m => [ANIMAL_NAME.get(m.constructor), ...['x', 'y', 'z'].map(k => Math.round(m.pos[k] * 100) / 100)]);
+    }
+
+    restorePlaced(list) {
+        for (const [name, x, y, z] of list) {
+            const mob = new ANIMALS[name](this.world, x, y, z);
+            mob.kept = true;
+            this.add(mob);
+        }
+    }
+
     isStuck(mob) { return boxHitsWorld(this.world, mob.pos.x, mob.pos.y, mob.pos.z, mob.half, mob.height); }
 
     remove(mob) {
@@ -83,7 +146,7 @@ export class Mobs {
 
     // Every way to hurt a creature ends up here.
     hurt(mob, damage, direction = null, push = 0, up = 0) {
-        if (mob.health <= 0) return;
+        if (mob.health <= 0 || !this.list.includes(mob)) return;
         mob.takeHit(damage, direction, push, up);
         if (mob.health > 0) return;
         this.remove(mob);
@@ -103,24 +166,38 @@ export class Mobs {
         }
     }
 
-    update(dt, player, time) {
-        this.age += dt;
-        for (const { type, rules } of KINDS) {
-            if (this.age < rules.after || Math.random() >= rules.spawnPerSecond * dt) continue;
-            if (this.count(type) < rules.max) this.spawn(type, player);
+    // build: only peaceful creatures, and no wild animals either.
+    update(dt, player, time, build = false) {
+        if (!build) this.spawnEnemies(dt, player);
+        if (Math.random() < dt * 0.6) {
+            const wild = this.wild, fish = wild.filter(m => m instanceof Fish).length;
+            if (fish < MOBS.wildFish) this.spawnFish(player);
+            if (!build && wild.length - fish < MOBS.wildAnimals) this.spawnWild(player);
         }
-        if (this.untilKing === 0 && !this.king && this.spawn(BunnyKing, player, 14, 22)) this.onKing();
 
         for (const mob of [...this.list]) {
             if (mob.health <= 0) continue;
-            const lost = mob.pos.y < -60 || !this.world.isLoaded(Math.floor(mob.pos.x), Math.floor(mob.pos.z));
-            if (lost || mob.distanceTo(player.pos) > DESPAWN.get(mob.constructor)) {
+            const loaded = this.world.isLoaded(Math.floor(mob.pos.x), Math.floor(mob.pos.z));
+            // Placed animals wait, asleep and unseen, until you come back.
+            if (mob.kept) mob.mesh.visible = loaded;
+            if (mob.kept && !loaded) continue;
+            const limit = DESPAWN.get(mob.constructor) || MOBS.animalDespawn;
+            if (mob.pos.y < -60 || !loaded || (!mob.kept && mob.distanceTo(player.pos) > limit)) {
                 this.remove(mob);
                 continue;
             }
             mob.update(dt, player, time);
             if (player.health <= 0) return;     // the world is being reset
         }
+    }
+
+    spawnEnemies(dt, player) {
+        this.age += dt;
+        for (const { type, rules } of KINDS) {
+            if (this.age < rules.after || Math.random() >= rules.spawnPerSecond * dt) continue;
+            if (this.count(type) < rules.max) this.spawn(type, player);
+        }
+        if (this.untilKing === 0 && !this.king && this.spawn(BunnyKing, player, 14, 22)) this.onKing();
     }
 
     // The closest creature hit by a ray, or null.

@@ -17,7 +17,7 @@ export class Input {
         this.onSelect = () => {};       // (index)
         this.onScroll = () => {};       // (+1 | -1)
         this.onWeapon = () => {};       // (+1 | -1)
-        this.onAudio = () => {};        // ('music' | 'sound' | 'louder' | 'softer')
+        this.onAudio = () => {};        // ('music' | 'sound' | 'track' | 'louder' | 'softer')
         this.onInventory = () => {};
         this.onEscape = () => {};       // while not playing
         this.onUndo = () => {};
@@ -65,6 +65,7 @@ export class Input {
         if (!e.repeat && !e.metaKey && !e.ctrlKey) {        // these work in the menu too
             if (e.code === 'KeyM') this.onAudio('music');
             if (e.code === 'KeyN') this.onAudio('sound');
+            if (e.code === 'KeyK') this.onAudio('track');
             if (e.code === 'Period') this.onAudio('louder');
             if (e.code === 'Comma') this.onAudio('softer');
             if (e.code === 'KeyB') { this.onInventory(); return; }

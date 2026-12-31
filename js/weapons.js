@@ -1,7 +1,7 @@
 // To add a weapon: add one entry. kind decides what it does:
 //   tool   mines blocks and hits one creature; mines says how:
 //          one block, a tree, soft ground 3 wide, everything 3 wide, or liquid;
-//          wand, paint, hook and light are explained in help
+//          fish, wand, paint, hook and light are explained in help
 //   melee  hits one creature
 //   smash  hits every creature around the point of impact
 //   shoot  fires a carrot        throw  lobs a bomb
@@ -44,6 +44,15 @@ export const WEAPONS = [
             [0xAEB6C2, 0.24, 0.24, 0.24, 0, 0.06, 0], [0xD8DCE2, 0.28, 0.05, 0.28, 0, 0.19, 0],
             [0x2F7FE0, 0.2, 0.02, 0.2, 0, 0.21, 0], [0x5B616C, 0.02, 0.18, 0.02, 0.13, 0.28, 0],
             [0x5B616C, 0.02, 0.18, 0.02, -0.13, 0.28, 0], [0x5B616C, 0.28, 0.02, 0.02, 0, 0.37, 0]
+        ]
+    },
+    {
+        label: 'Fishing Rod', kind: 'tool', mines: 'fish', damage: 1, reach: 4, cooldown: 0.6, push: 6, up: 3,
+        help: 'POINT AT WATER NEAR A FISH TO CATCH IT',
+        parts: [
+            [0x7A5236, 0.035, 0.75, 0.035, 0, 0.06, 0], [0x3D2A1C, 0.055, 0.2, 0.055, 0, -0.24, 0],
+            [0xC4CCD6, 0.09, 0.09, 0.05, 0.05, -0.12, 0], [0xF4F4F4, 0.008, 0.5, 0.008, 0.14, 0.17, 0],
+            [0xF4F4F4, 0.14, 0.008, 0.008, 0.07, 0.42, 0], [0xE8203A, 0.05, 0.05, 0.05, 0.14, -0.08, 0]
         ]
     },
     {

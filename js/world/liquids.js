@@ -21,6 +21,7 @@ export class Liquids {
     wake(x, y, z) {
         for (const [dx, dy, dz] of [[0, 0, 0], [0, 1, 0], [0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) {
             const block = BLOCKS[this.world.get(x + dx, y + dy, z + dz)];
+            if (block && block.spring) this.waiting[block.spring].set(`${x + dx},${y + dy},${z + dz}`, [x + dx, y + dy, z + dz]);
             if (block && block.liquid) this.waiting[block.liquid].set(`${x + dx},${y + dy},${z + dz}`, [x + dx, y + dy, z + dz]);
         }
     }
@@ -35,13 +36,23 @@ export class Liquids {
         }
     }
 
+    // A spring fills every free side and what is under it.
+    pour(kind, x, y, z, levels) {
+        for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]]) {
+            const id = this.world.get(x + dx, y + dy, z + dz);
+            const weaker = id !== AIR && BLOCKS[id].liquid === kind && BLOCKS[id].level && BLOCKS[id].level < levels;
+            if ((id === AIR && y + dy >= WORLD_BOTTOM) || weaker) this.world.set(x + dx, y + dy, z + dz, ID[`${kind}_${levels}`]);
+        }
+    }
+
     flow(kind, x, y, z) {
         const { world } = this;
         if (!world.isLoaded(x, z)) return;
         const block = BLOCKS[world.get(x, y, z)];
-        if (!block || block.liquid !== kind) return;
         const levels = LIQUIDS[kind].levels;
-        const strength = b => (b && b.liquid === kind ? (b.level || levels + 1) : 0);
+        if (block && block.spring === kind) { this.pour(kind, x, y, z, levels); return; }
+        if (!block || block.liquid !== kind) return;
+        const strength = b => (b && b.spring === kind ? levels + 1 : b && b.liquid === kind ? (b.level || levels + 1) : 0);
 
         // Water meeting lava turns to stone.
         for (const [dx, dy, dz] of [[0, -1, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]]) {

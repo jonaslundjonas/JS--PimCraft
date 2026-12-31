@@ -1,4 +1,4 @@
-import { AIR, BLOCKS } from './blocks.js';
+import { AIR, BLOCKS, wallsOf } from './blocks.js';
 
 const EPS = 1e-4;
 const MAX_STEP = 0.4;       // never move further than this between checks
@@ -8,13 +8,15 @@ function overlaps(world, x, y, z, half, height, visit) {
     const x1 = Math.floor(x + half), z1 = Math.floor(z + half), y1 = Math.floor(y + height);
     for (let bx = Math.floor(x - half); bx <= x1; bx++) {
         for (let bz = Math.floor(z - half); bz <= z1; bz++) {
-            for (let by = Math.floor(y); by <= y1; by++) {
+            // One lower as well: a fence down there sticks out half a block.
+            const y0 = Math.floor(y);
+            for (let by = y0 - 1; by <= y1; by++) {
                 const id = world.get(bx, by, bz);
                 if (id === AIR) continue;
                 const block = BLOCKS[id];
-                if (!block.solid) continue;
+                if (!block.solid || (by < y0 && !block.tall)) continue;
                 if (!block.boxes) { visit(bx, by, bz, bx + 1, by + 1, bz + 1); continue; }
-                for (const b of block.boxes) {
+                for (const b of wallsOf(block, world.getter, bx, by, bz)) {
                     if (x + half > bx + b[0] && x - half < bx + b[3] && z + half > bz + b[2] && z - half < bz + b[5]
                         && y + height > by + b[1] && y < by + b[4]) {
                         visit(bx + b[0], by + b[1], bz + b[2], bx + b[3], by + b[4], bz + b[5]);

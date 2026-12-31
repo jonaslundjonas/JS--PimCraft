@@ -26,6 +26,17 @@ export const POWERUP_KINDS = {
         parts: [[0xFF6A00, 0.18, 0.4, 0.18, 0, 0.06, 0], [0xFFC400, 0.1, 0.24, 0.2, 0, 0, 0], [0x2E9E3A, 0.08, 0.12, 0.08, 0, 0.32, 0]]
     }
 };
+// Food from animals. It never appears by itself, so it has no weight.
+const meal = (energy, message, parts) => ({ weight: 0, food: true, message: `${message} +${energy}`, use: p => p.heal(energy), parts });
+Object.assign(POWERUP_KINDS, {
+    steak: meal(40, 'STEAK', [[0x9C3B2E, 0.42, 0.12, 0.3, 0, 0.06, 0], [0xF3D9C4, 0.44, 0.06, 0.08, 0, 0.09, 0.14], [0xC4574A, 0.3, 0.13, 0.16, -0.02, 0.06, -0.02], [0xFFFFFF, 0.1, 0.13, 0.1, 0.14, 0.06, -0.06]]),
+    ham: meal(35, 'HAM', [[0xE88A94, 0.32, 0.28, 0.28, -0.05, 0.1, 0], [0xC4574A, 0.05, 0.22, 0.22, -0.22, 0.1, 0], [0xFFF6E8, 0.22, 0.08, 0.08, 0.2, 0.1, 0], [0xFFF6E8, 0.07, 0.15, 0.12, 0.32, 0.1, 0]]),
+    mutton: meal(30, 'MUTTON', [[0xB5523F, 0.3, 0.24, 0.22, -0.06, 0.1, 0], [0xF3D9C4, 0.31, 0.07, 0.23, -0.06, 0.19, 0], [0xFFF6E8, 0.26, 0.07, 0.07, 0.18, 0.08, 0]]),
+    drumstick: meal(25, 'DRUMSTICK', [[0xC9803A, 0.24, 0.26, 0.24, 0, 0.18, 0], [0xE0A050, 0.16, 0.1, 0.25, -0.02, 0.22, 0], [0xFFF6E8, 0.07, 0.22, 0.07, 0, -0.04, 0], [0xFFF6E8, 0.14, 0.07, 0.09, 0, -0.16, 0]]),
+    stew: meal(20, 'STEW', [[0x8A5A34, 0.4, 0.18, 0.4, 0, 0.0, 0], [0x6B4426, 0.28, 0.06, 0.28, 0, -0.11, 0], [0xC9702E, 0.34, 0.03, 0.34, 0, 0.1, 0], [0xFF9A3A, 0.08, 0.06, 0.08, 0.07, 0.12, 0.05], [0x4FA34A, 0.06, 0.06, 0.06, -0.08, 0.12, -0.04]]),
+    burger: meal(35, 'BURGER', [[0xD99A4E, 0.4, 0.13, 0.4, 0, 0.22, 0], [0x55A845, 0.44, 0.04, 0.44, 0, 0.13, 0], [0x6E3B26, 0.4, 0.09, 0.4, 0, 0.06, 0], [0xFFD23F, 0.42, 0.03, 0.42, 0, 0.115, 0], [0xD99A4E, 0.38, 0.08, 0.38, 0, -0.03, 0]]),
+    fish: meal(20, 'FISH', [[0xE8935A, 0.36, 0.2, 0.12, -0.03, 0.08, 0], [0xF6C9A0, 0.3, 0.08, 0.13, -0.03, 0.02, 0], [0xE8935A, 0.1, 0.26, 0.06, 0.22, 0.08, 0], [0x111111, 0.04, 0.04, 0.13, -0.14, 0.11, 0]])
+});
 const NAMES = Object.keys(POWERUP_KINDS);
 
 export class PowerUps {
@@ -59,7 +70,8 @@ export class PowerUps {
         return NAMES.find(n => (pick -= weight(n)) < 0) || NAMES[0];
     }
 
-    add(name, x, y, z, life = Infinity) {
+    // chase: flies to the player from any distance, like a fish on a line.
+    add(name, x, y, z, life = Infinity, chase = false) {
         const mesh = new THREE.Group();
         for (const part of this.models[name]) {
             const m = new THREE.Mesh(part.geometry, part.material);
@@ -70,13 +82,13 @@ export class PowerUps {
         mesh.scale.setScalar(1.4);
         mesh.position.set(x, y, z);
         this.scene.add(mesh);
-        this.list.push({ name, mesh, y, life });
+        this.list.push({ name, mesh, y, life, chase });
     }
 
     // Falls to the ground first, so nothing hangs in the air out of reach.
-    drop(name, x, y, z, life) {
+    drop(name, x, y, z, life, chase = false) {
         const down = this.world.raycast(new THREE.Vector3(x, y, z), new THREE.Vector3(0, -1, 0), 30);
-        this.add(name, x, down ? y - down.distance + 0.5 : y, z, life);
+        this.add(name, x, down ? y - down.distance + 0.5 : y, z, life, chase);
     }
 
     spawnNear(player) {
@@ -93,9 +105,9 @@ export class PowerUps {
         }
     }
 
-    update(dt, player) {
+    update(dt, player, appear = true) {
         this.time += dt;
-        this.timer -= dt * (player.health < POWERUPS.lowHealth ? 2 : 1);
+        if (appear) this.timer -= dt * (player.health < POWERUPS.lowHealth ? 2 : 1);
         if (this.timer <= 0) {
             this.timer = POWERUPS.spawnEvery;
             if (this.list.length < POWERUPS.max) this.spawnNear(player);
@@ -114,7 +126,7 @@ export class PowerUps {
                 kind.use(player);
                 this.onPickup(kind);
             } else if (item.life > 0 && distance < 70) {
-                if (distance < POWERUPS.magnet) {
+                if (item.chase || distance < POWERUPS.magnet) {
                     const pull = Math.min(1, dt * (5 + 16 / distance));
                     mesh.position.x += dx * pull;
                     mesh.position.z += dz * pull;

@@ -21,7 +21,18 @@ function drawPlant(ctx, { plant, color }) {
         for (let i = 0; i < height; i += 4) ctx.fillRect(x + Math.round(lean * i / height), TILE - i - 4, i > height * 0.6 ? 3 : 5, 4);
     };
     const greens = ['#3F8F35', '#57AD48', '#74C65C'];
-    if (plant === 'grass' || plant === 'tall') {
+    if (plant === 'dead') {
+        ctx.fillStyle = '#8A6238';
+        for (const [x, y, w, h] of [[30, 34, 4, 30], [20, 26, 4, 18], [22, 40, 10, 4], [42, 20, 4, 20], [34, 36, 10, 4], [12, 18, 4, 12], [14, 28, 8, 4], [48, 12, 4, 12], [44, 22, 6, 4], [28, 18, 4, 18]]) ctx.fillRect(x, y, w, h);
+    } else if (plant === 'fern') {
+        for (let i = 0; i < 5; i++) {
+            ctx.fillStyle = i % 2 ? '#3F8F3F' : '#2F7534';
+            for (let k = 0; k < 12; k++) {
+                const x = 32 + (i - 2) * k * 1.4, y = 60 - k * 4 + Math.abs(i - 2) * k * 1.1;
+                ctx.fillRect(x - (12 - k) * 0.6, y, (12 - k) * 1.2, 3);
+            }
+        }
+    } else if (plant === 'grass' || plant === 'tall') {
         const tall = plant === 'tall';
         for (let i = 0; i < (tall ? 11 : 8); i++) {
             blade(4 + i * (tall ? 5 : 7), (tall ? 34 : 18) + Math.random() * (tall ? 26 : 16), Math.random() * 16 - 8, greens[i % 3]);
@@ -71,8 +82,26 @@ function drawCutout(ctx, { color, style, upper }) {
     }
 }
 
+// Faces for the inventory, on an 8 by 8 grid.
+const FACES = {
+    cow:     [['#5B3A26', [[0, 1, 8, 6]]], ['#F3EEE6', [[3, 1, 2, 3], [1, 5, 6, 2]]], ['#EBA6A6', [[2, 5, 4, 2]]], ['#D8D0C0', [[0, 0, 1, 1], [7, 0, 1, 1]]], ['#111111', [[1, 3, 1, 1], [6, 3, 1, 1], [3, 6, 1, 1], [4, 6, 1, 1]]]],
+    pig:     [['#F2A0A8', [[0, 1, 8, 7]]], ['#D97C88', [[0, 0, 2, 2], [6, 0, 2, 2], [2, 4, 4, 3]]], ['#8F3F4C', [[3, 5, 1, 1], [4, 5, 1, 1]]], ['#111111', [[1, 3, 1, 1], [6, 3, 1, 1]]]],
+    sheep:   [['#F4F1EA', [[0, 0, 8, 8]]], ['#D9B99A', [[1, 2, 6, 5]]], ['#111111', [[2, 3, 1, 1], [5, 3, 1, 1]]], ['#E08F8F', [[3, 5, 2, 1]]]],
+    chicken: [['#FFFFFF', [[1, 1, 6, 6]]], ['#E8203A', [[3, 0, 2, 1], [3, 6, 2, 2]]], ['#F2A51F', [[2, 4, 4, 2]]], ['#111111', [[2, 3, 1, 1], [5, 3, 1, 1]]]],
+    rabbit:  [['#A8784E', [[1, 3, 6, 5], [1, 0, 2, 4], [5, 0, 2, 4]]], ['#F0C7B0', [[2, 1, 1, 2], [5, 1, 1, 2]]], ['#F4EBDD', [[3, 6, 2, 2]]], ['#111111', [[2, 5, 1, 1], [5, 5, 1, 1]]], ['#E88A9A', [[3, 6, 2, 1]]]],
+    llama:   [['#D9B98A', [[1, 2, 6, 6], [1, 0, 1, 2], [6, 0, 1, 2]]], ['#F4E6C8', [[2, 5, 4, 3]]], ['#111111', [[2, 4, 1, 1], [5, 4, 1, 1], [3, 6, 2, 1]]], ['#D22B2B', [[1, 2, 6, 1]]]],
+    fish:    [['#FF8A2A', [[1, 2, 5, 4], [6, 1, 2, 2], [6, 5, 2, 2], [5, 3, 2, 2]]], ['#FFFFFF', [[3, 2, 1, 4]]], ['#111111', [[2, 3, 1, 1]]]]
+};
+function drawAnimal(ctx, animal) {
+    for (const [color, parts] of FACES[animal]) {
+        ctx.fillStyle = color;
+        for (const [x, y, w, h] of parts) ctx.fillRect(x * 8, y * 8, w * 8, h * 8);
+    }
+}
+
 function drawTile(ctx, tile) {
     if (tile.plant) { drawPlant(ctx, tile); return; }
+    if (tile.animal) { drawAnimal(ctx, tile.animal); return; }
     const { color, style } = tile;
     const size = TILE;
     if (style === 'ladder' || style === 'torch' || style === 'door') { drawCutout(ctx, tile); return; }
@@ -82,18 +111,18 @@ function drawTile(ctx, tile) {
     ctx.globalAlpha = 1;
 
     if (style === 'grass') {
-        speckle(ctx, 130, ['rgba(255,255,170,0.13)', 'rgba(20,80,20,0.16)', 'rgba(140,220,90,0.18)'], 2, 7);
-        speckle(ctx, 50, ['rgba(20,70,20,0.28)', 'rgba(190,240,120,0.3)'], 2, 4);
+        speckle(ctx, 130, tile.shades || ['rgba(255,255,170,0.13)', 'rgba(20,80,20,0.16)', 'rgba(140,220,90,0.18)'], 2, 7);
+        speckle(ctx, 50, tile.shades || ['rgba(20,70,20,0.28)', 'rgba(190,240,120,0.3)'], 2, 4);
     } else if (style === 'grass_side') {
         speckle(ctx, 90, ['rgba(0,0,0,0.13)', 'rgba(255,220,170,0.12)'], 3, 8);
         for (let x = 0; x < 64; x += 4) {
             const drop = 12 + Math.floor(Math.random() * 4) * 4;
-            ctx.fillStyle = '#4C9440';
+            ctx.fillStyle = (tile.cap || ['#4C9440'])[0];
             ctx.fillRect(x, 0, 4, drop);
-            ctx.fillStyle = '#63AD52';
+            ctx.fillStyle = tile.cap ? tile.cap[1] : '#63AD52';
             ctx.fillRect(x, 0, 4, drop - 6);
         }
-        speckle(ctx, 24, ['rgba(190,240,120,0.35)'], 2, 4, 10);
+        if (!tile.cap) speckle(ctx, 24, ['rgba(190,240,120,0.35)'], 2, 4, 10);
     } else if (style === 'stone') {
         speckle(ctx, 70, ['rgba(0,0,0,0.09)', 'rgba(255,255,255,0.09)'], 6, 18);
         ctx.fillStyle = 'rgba(0,0,0,0.26)';
@@ -117,8 +146,9 @@ function drawTile(ctx, tile) {
         ctx.lineWidth = 6;
         ctx.strokeRect(1, 1, 62, 62);
     } else if (style === 'leaves') {
-        speckle(ctx, 120, ['#2F6B28', '#4B9A3E', '#5DB04B', '#285C22'], 4, 10);
-        speckle(ctx, 26, ['#1D4519', '#82CC62'], 2, 6);
+        const shades = tile.shades || ['#2F6B28', '#4B9A3E', '#5DB04B', '#285C22', '#1D4519', '#82CC62'];
+        speckle(ctx, 120, shades.slice(0, 4), 4, 10);
+        speckle(ctx, 26, shades.slice(4), 2, 6);
     } else if (style === 'glass') {
         ctx.strokeStyle = color;
         ctx.lineWidth = 8;
@@ -216,6 +246,25 @@ function drawTile(ctx, tile) {
                 ctx.fillRect(x, y + 13, 16, 3); ctx.fillRect(x, y, 2, 16);
             }
         }
+    } else if (style === 'cactus') {
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        for (let x = 4; x < 64; x += 12) ctx.fillRect(x, 0, 3, 64);
+        ctx.fillStyle = '#F4F0C8';
+        for (let i = 0; i < 20; i++) ctx.fillRect(9 + (i % 5) * 12, 3 + Math.floor(i / 5) * 16 + (i % 2) * 7, 3, 3);
+    } else if (style === 'clay') {
+        speckle(ctx, 50, ['rgba(0,0,0,0.06)', 'rgba(255,220,190,0.08)'], 6, 20);
+        ctx.fillStyle = 'rgba(0,0,0,0.1)';
+        for (const y of [0, 21, 42]) ctx.fillRect(0, y, 64, 2);
+    } else if (style === 'spring') {
+        speckle(ctx, 60, ['rgba(0,0,0,0.12)', 'rgba(255,255,255,0.1)'], 5, 14);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        for (const [x, y, w, h] of [[0, 0, 64, 4], [0, 60, 64, 4], [0, 0, 4, 64], [60, 0, 4, 64]]) ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(14, 12, 36, 36);
+        ctx.fillStyle = tile.liquid[0];
+        ctx.fillRect(18, 16, 28, 48);
+        ctx.fillStyle = tile.liquid[1];
+        for (const [x, y, h] of [[21, 20, 14], [29, 30, 20], [37, 18, 12], [40, 42, 16], [24, 46, 14]]) ctx.fillRect(x, y, 3, h);
     } else if (style === 'tnt') {
         ctx.fillStyle = 'rgba(0,0,0,0.22)';
         if (tile.top) {

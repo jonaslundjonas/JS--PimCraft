@@ -18,6 +18,7 @@ export class Chunk {
         this.dirty = new Set();         // section ys that need a new mesh
         this.meshed = false;            // the part near the surface
         this.deepMeshed = false;
+        this.tintCache = null;
     }
 
     get(x, y, z) {
@@ -64,10 +65,11 @@ export class Chunk {
     generate(terrain, edits, noTrees) {
         terrain.fill(this);
 
-        // Look 2 blocks outside too: those trees have leaves reaching in here.
-        for (let x = this.x0 - 2; x < this.x0 + S + 2; x++) {
-            for (let z = this.z0 - 2; z < this.z0 + S + 2; z++) {
-                if (terrain.isTree(x, z) && !noTrees.has(`${x},${z}`)) this.addTree(terrain, x, z);
+        // Look 3 blocks outside too: those trees have leaves reaching in here.
+        for (let x = this.x0 - 3; x < this.x0 + S + 3; x++) {
+            for (let z = this.z0 - 3; z < this.z0 + S + 3; z++) {
+                const tree = terrain.tree(x, z);
+                if (tree && !noTrees.has(`${x},${z}`)) this.addTree(tree, x, z);
             }
         }
 
@@ -79,23 +81,26 @@ export class Chunk {
         }
     }
 
-    addTree(terrain, x, z) {
-        const base = terrain.height(x, z) + 1;
-        const crown = base + terrain.treeHeight(x, z) - 1;
-        const log = terrain.treeLog(x, z);
-        if (this.contains(x, z)) {
-            for (let y = base; y < crown; y++) this.set(x, y, z, log);
+    addTree({ base, parts }, x, z) {
+        for (const [dx, dy, dz, id] of parts) {
+            const bx = x + dx, by = base + dy, bz = z + dz;
+            if (!this.contains(bx, bz)) continue;
+            // Leaves only fill empty space; a trunk also goes through other leaves.
+            if (!BLOCKS[id].leafy || this.get(bx, by, bz) === AIR) this.set(bx, by, bz, id);
         }
-        for (let dx = -2; dx <= 2; dx++) {
-            for (let dz = -2; dz <= 2; dz++) {
-                if (!this.contains(x + dx, z + dz)) continue;
-                for (let dy = 0; dy <= 2; dy++) {
-                    if (Math.abs(dx) + dy + Math.abs(dz) > 3) continue;
-                    if (this.get(x + dx, crown + dy, z + dz) === AIR) {
-                        this.set(x + dx, crown + dy, z + dz, ID.leaves);
-                    }
-                }
+    }
+
+    // Colors of the landscape for each column, worked out when first needed.
+    tints(terrain) {
+        if (this.tintCache) return this.tintCache;
+        const list = this.tintCache = new Float32Array(S * S * 3);
+        const c = [1, 1, 1];
+        for (let z = 0; z < S; z++) {
+            for (let x = 0; x < S; x++) {
+                terrain.tint(this.x0 + x, this.z0 + z, c);
+                list.set(c, (x + z * S) * 3);
             }
         }
+        return list;
     }
 }

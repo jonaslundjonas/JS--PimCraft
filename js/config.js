@@ -4,6 +4,8 @@ export const RENDER_DISTANCE = 5;      // chunks in every direction
 export const DEEP_DISTANCE = 3;        // deep caves are only drawn this close, in chunks
 export const DEEP_Y = -16;             // below this counts as deep
 export const WORLD_BOTTOM = -50;       // lowest generated layer
+// The world you start in: every landscape is within 100 blocks, with a lake nearby.
+export const FIRST_WORLD = { x: 125245, z: 308035 };
 export const SEA_LEVEL = 0;             // lakes are filled up to here
 export const VOID_Y = -100;            // below this you have fallen out of the world
 export const CHUNK_BUDGET_MS = 5;      // max time per frame spent loading chunks
@@ -45,7 +47,17 @@ export const MOBS = {
     chili:  { max: 2, after: 75,  spawnPerSecond: 0.06, despawn: 80, health: 4,  damage: 12 },
     shadow: { max: 3, after: 130, spawnPerSecond: 0.08, despawn: 80, health: 4,  damage: 12 },
     golem:  { max: 1, after: 200, spawnPerSecond: 0.04, despawn: 80, health: 16, damage: 25 },
-    king:   { health: 40, damage: 20, despawn: 150, bunniesNeeded: 10 }
+    king:   { health: 40, damage: 20, despawn: 150, bunniesNeeded: 10 },
+
+    // Friendly animals. Wild ones live in Adventure mode, fish in every lake.
+    animals: {
+        cow: { health: 4 }, pig: { health: 3 }, sheep: { health: 3 }, llama: { health: 4 },
+        chicken: { health: 1 }, rabbit: { health: 1 }, fish: { health: 1 }
+    },
+    wildAnimals: 9,
+    wildFish: 9,
+    animalDespawn: 80,
+    maxPlaced: 80                      // animals you can put in one world
 };
 
 export const POWERUPS = {

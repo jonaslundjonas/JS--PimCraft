@@ -1,5 +1,5 @@
-import { CHUNK_SIZE, DEEP_DISTANCE, DEEP_Y, GLOW_LIGHTS, RENDER_DISTANCE } from '../config.js';
-import { AIR, BLOCKS, ID, liquidHeight } from './blocks.js';
+import { CHUNK_SIZE, DEEP_DISTANCE, DEEP_Y, FIRST_WORLD, GLOW_LIGHTS, RENDER_DISTANCE } from '../config.js';
+import { AIR, BLOCKS, ID, liquidHeight, shapeOf } from './blocks.js';
 import { createTerrain, chunkCoord } from './terrain.js';
 import { Chunk } from './chunk.js';
 import { buildSection } from './mesher.js';
@@ -28,6 +28,8 @@ export class World {
         this.chunks = new Map();
         this.edits = new Map();         // "cx,cz" -> Map("x,y,z" -> block id)
         this.noTrees = new Set();       // "x,z" of trees that old saves had removed
+        this.getter = (x, y, z) => this.get(x, y, z);
+        this.season = 'summer';
         this.onBeforeSet = () => {};    // (x, y, z, old id)
         this.onChange = () => {};       // (x, y, z)
         this.onSizzle = () => {};       // (x, y, z), when water meets lava
@@ -44,10 +46,17 @@ export class World {
             scene.add(lamp);
             this.lamps.push(lamp);
         }
-        this.setSeed({ x: 0, z: 0 });
+        this.setSeed(FIRST_WORLD);
     }
 
     setSeed(seed, generation) { this.terrain = createTerrain(seed, generation); }
+
+    // Only the pictures change, so every mesh is built again from the same blocks.
+    setSeason(season) {
+        this.season = season;
+        for (const chunk of this.chunks.values()) this.disposeMeshes(chunk);
+        this.pending = true;
+    }
 
     unloadAll() {
         for (const chunk of this.chunks.values()) this.disposeMeshes(chunk);
@@ -151,7 +160,7 @@ export class World {
                     const spot = { x: x + 0.5, y, z: z + 0.5 };
                     if (!fallback) fallback = spot;
                     const below = this.get(x, y - 1, z);
-                    if (below !== AIR && BLOCKS[below].solid && below !== ID.leaves && !BLOCKS[below].log) return spot;
+                    if (below !== AIR && BLOCKS[below].solid && !BLOCKS[below].leafy && !BLOCKS[below].log) return spot;
                 }
             }
         }
@@ -173,7 +182,7 @@ export class World {
             const id = this.get(pos[0], pos[1], pos[2]);
             const block = BLOCKS[id];
             let hit = null;
-            if (block && block.boxes) hit = rayBoxes(block.boxes, o, d, pos, maxDistance);
+            if (block && block.boxes) hit = rayBoxes(shapeOf(block, this.getter, pos[0], pos[1], pos[2]), o, d, pos, maxDistance);
             else if (block && axis >= 0 && (liquids || !block.liquid)) {
                 const normal = [0, 0, 0];
                 normal[axis] = -step[axis];

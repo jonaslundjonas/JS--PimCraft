@@ -40,6 +40,8 @@ export class Hud {
         $('tool-slot').replaceChildren(drawToolIcon(tool));
     }
 
+    setLand(name) { this.text('land-name', name); }
+
     setMode(build) {
         document.body.classList.toggle('build', build);
         this.text('mode-name', build ? 'Build' : 'Adventure');
@@ -56,6 +58,20 @@ export class Hud {
         this.shown.boss = width;
         $('boss').style.display = boss ? 'block' : 'none';
         if (boss) $('boss-bar').style.width = width + '%';
+    }
+
+    // The name of what you just chose, above the hotbar.
+    showName(name, help = '') {
+        const label = $('item-name');
+        label.innerText = name;
+        if (help) {
+            const small = document.createElement('small');
+            small.innerText = help;
+            label.append(small);
+        }
+        label.style.opacity = 1;
+        clearTimeout(this.nameTimer);
+        this.nameTimer = setTimeout(() => { label.style.opacity = 0; }, help ? 3200 : 1800);
     }
 
     toast(message) {

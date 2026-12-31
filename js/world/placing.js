@@ -29,6 +29,7 @@ export function plan(world, item, hit, yaw) {
 
     switch (item.kind) {
         case 'stairs': id = named(item.name, look); break;
+        case 'gate': id = ID[look % 2 ? 'gate_e' : 'gate']; break;
         case 'slab': {
             const high = ny < 0 || (ny === 0 && hit.point.y - Math.floor(hit.point.y) > 0.5);
             if (high) id = ID[`${item.name}_top`];
@@ -63,9 +64,10 @@ function doorId(dir, upper, open) {
     return BLOCKS.find(b => b && b.kind === 'door' && b.dir === dir && b.upper === upper && b.open === open).id;
 }
 
-// Both halves of a door, opened or closed.
-export function toggledDoor({ x, y, z, id }) {
-    const { dir, upper, open } = BLOCKS[id];
+// A door (both halves) or gate, opened or closed.
+export function toggled({ x, y, z, id }) {
+    const { kind, dir, upper, open } = BLOCKS[id];
+    if (kind === 'gate') return [{ x, y, z, id: BLOCKS.find(b => b && b.kind === 'gate' && b.dir === dir && b.open !== open).id }];
     const low = upper ? y - 1 : y;
     return [{ x, y: low, z, id: doorId(dir, false, !open) }, { x, y: low + 1, z, id: doorId(dir, true, !open) }];
 }

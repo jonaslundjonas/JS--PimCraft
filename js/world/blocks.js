@@ -71,6 +71,37 @@ export const TILES = {
     tnt_top:     { color: '#D8322A', style: 'tnt', top: true },
     mega_tnt:    { color: '#5B2A9C', style: 'tnt' },
     mega_tnt_top:{ color: '#5B2A9C', style: 'tnt', top: true },
+    leaves_blossom: { color: '#F2A3C4', style: 'leaves', shades: ['#F7BBD3', '#E88AB2', '#FFD3E3', '#D9759F', '#6FB552', '#FFFFFF'] },
+    leaves_autumn:  { color: '#D9641E', style: 'leaves', shades: ['#C24E18', '#E8842A', '#F2A33A', '#A83A18', '#8A2F14', '#FFC24A'] },
+    leaves_gold:    { color: '#E8B52A', style: 'leaves', shades: ['#D49A1E', '#F2CB4A', '#FFDF70', '#B9821A', '#97660F', '#FFF0A0'] },
+    leaves_snow:    { color: '#E6EEF5', style: 'leaves', shades: ['#FFFFFF', '#D3E0EA', '#F4F8FF', '#B9CBD8', '#4F7A5A', '#FFFFFF'] },
+    leaves_birch:   { color: '#6DA244', style: 'leaves', shades: ['#5C9138', '#83B858', '#96CC68', '#4B7D2E', '#3C6825', '#B5E085'] },
+    leaves_spruce:  { color: '#2C5B45', style: 'leaves', shades: ['#234E3A', '#36705A', '#417F62', '#1B4030', '#142F24', '#5A9A7C'] },
+    leaves_jungle:  { color: '#2E8A2A', style: 'leaves', shades: ['#247A22', '#3FA336', '#55BD45', '#1C641C', '#134A14', '#86DB62'] },
+    leaves_acacia:  { color: '#7C9A35', style: 'leaves', shades: ['#6A862B', '#92B145', '#A6C656', '#566F22', '#43581A', '#C4DE78'] },
+    grass_autumn:      { color: '#A8903C', style: 'grass', shades: ['rgba(230,170,60,0.22)', 'rgba(110,70,20,0.18)', 'rgba(210,120,40,0.2)'] },
+    grass_side_autumn: { color: '#6B543E', style: 'grass_side', cap: ['#8F7A32', '#A8903C'] },
+    spruce:      { color: '#4A3524', style: 'bark' },
+    acacia:      { color: '#7D6A5A', style: 'bark' },
+    acacia_top:  { color: '#C2703A', style: 'rings' },
+    cactus:      { color: '#3F8F3A', style: 'cactus' },
+    cactus_top:  { color: '#5BAF4C', style: 'rings' },
+    red_sand:    { color: '#C96A33' },
+    terracotta:  { color: '#A5583A', style: 'clay' },
+    terracotta_light: { color: '#D09A6A', style: 'clay' },
+    terracotta_dark:  { color: '#6E3A2A', style: 'clay' },
+    fence_white: { color: '#F2EFE6', style: 'planks' },
+    water_spring:{ color: '#85868C', style: 'spring', liquid: ['#2F7FE0', '#9CCBFF'] },
+    lava_spring: { color: '#45464E', style: 'spring', liquid: ['#FF5A00', '#FFD24A'] },
+    egg_cow:     { animal: 'cow' },
+    egg_pig:     { animal: 'pig' },
+    egg_sheep:   { animal: 'sheep' },
+    egg_chicken: { animal: 'chicken' },
+    egg_rabbit:  { animal: 'rabbit' },
+    egg_llama:   { animal: 'llama' },
+    egg_fish:    { animal: 'fish' },
+    plant_dead:   { plant: 'dead' },
+    plant_fern:   { plant: 'fern' },
     // Plants are only decoration: they grow on grass and are not blocks.
     plant_grass:  { plant: 'grass' },
     plant_tall:   { plant: 'tall' },
@@ -80,7 +111,11 @@ export const TILES = {
     plant_shroom: { plant: 'mushroom', color: '#E8413A' }
 };
 
-export const CATEGORIES = ['Building', 'House', 'Nature', 'Light and liquid', 'Colors', 'Explosives'];
+export const CATEGORIES = [
+    'Building', 'House', 'Nature', 'Light', 'Colors', 'Explosives', 'Animals', 'Water and lava', 'Fences and gates'
+];
+// The order in the inventory.
+export const SHOWN = [7, 0, 1, 8, 6, 3, 5, 2, 4];
 
 // tiles: one name for all faces, or { top, side, bottom, front }.
 // Optional: light (lamp color), blast (size of the explosion), slippery, bouncy, burns, soft (a shovel digs it fast).
@@ -90,7 +125,7 @@ const ITEMS = [
     { name: 'dirt', cat: 2, soft: true },
     { name: 'stone', cat: 2 },
     { name: 'wood', cat: 2, label: 'Oak log', log: true, tiles: { top: 'wood_top', side: 'wood', bottom: 'wood_top' } },
-    { name: 'leaves', cat: 2 },
+    { name: 'leaves', cat: 2, leafy: true },
     { name: 'brick', cat: 0, label: 'Bricks' },
     { name: 'glass', cat: 1, layer: 'glass' },
     { name: 'stone_dark', cat: 2, label: 'Dark stone' },
@@ -139,6 +174,19 @@ const ITEMS = [
     { name: 'pumpkin', cat: 3, label: 'Pumpkin lantern', layer: 'glow', light: 0xFFA040, tiles: { top: 'pumpkin', side: 'pumpkin_face', bottom: 'pumpkin' } },
     { name: 'roof', cat: 1, label: 'Roof tiles' },
     { name: 'lamp', cat: 3, layer: 'glow', light: 0xFFF0C8 },
+    { name: 'leaves_birch', cat: 2, label: 'Birch leaves', leafy: true },
+    { name: 'leaves_spruce', cat: 2, label: 'Spruce leaves', leafy: true },
+    { name: 'leaves_jungle', cat: 2, label: 'Jungle leaves', leafy: true },
+    { name: 'leaves_acacia', cat: 2, label: 'Acacia leaves', leafy: true },
+    { name: 'spruce', cat: 2, label: 'Spruce log', log: true, tiles: { top: 'wood_top', side: 'spruce', bottom: 'wood_top' } },
+    { name: 'acacia', cat: 2, label: 'Acacia log', log: true, tiles: { top: 'acacia_top', side: 'acacia', bottom: 'acacia_top' } },
+    { name: 'cactus', cat: 2, log: true, tiles: { top: 'cactus_top', side: 'cactus', bottom: 'cactus_top' } },
+    { name: 'red_sand', cat: 2, soft: true },
+    { name: 'terracotta', cat: 0 },
+    { name: 'terracotta_light', cat: 0, label: 'Light terracotta' },
+    { name: 'terracotta_dark', cat: 0, label: 'Dark terracotta' },
+    { name: 'water_spring', cat: 7, label: 'Water spring (never runs dry)', spring: 'water' },
+    { name: 'lava_spring', cat: 7, label: 'Lava spring (never runs dry)', spring: 'lava' },
     { name: 'tnt', cat: 5, label: 'TNT', blast: 4, tiles: { top: 'tnt_top', side: 'tnt', bottom: 'tnt_top' } },
     { name: 'mega_tnt', cat: 5, label: 'Mega TNT', blast: 7.5, tiles: { top: 'mega_tnt_top', side: 'mega_tnt', bottom: 'mega_tnt_top' } }
 ];
@@ -167,13 +215,13 @@ function add(def) {
         item: def.item || def.name,                 // what you hold to place this
         layer,
         faces: [side, side, top, bottom, side, side],   // +x -x +y -y +z -z
-        color: TILES[def.name === 'grass' || def.name === 'snow_grass' ? top : side].color,
+        color: TILES[def.name === 'grass' || def.name === 'snow_grass' ? top : side].color || '#ffffff',
         light: def.light || 0,
         blast: def.blast || 0,
         boxes,                                      // null for a whole cube
         faceUV: def.faceUV || null,
         solid: def.solid !== false,                 // you cannot walk through it
-        full: !boxes && !def.liquid && (layer === 'opaque' || layer === 'glow'),   // hides what is behind it
+        full: !boxes && !def.liquid && !def.animal && (layer === 'opaque' || layer === 'glow'),   // hides what is behind it
         liquid: def.liquid || null,
         level: def.level || 0,                      // liquids: height of the flow; 0 for a source
         kind: def.kind || 'cube',
@@ -183,7 +231,11 @@ function add(def) {
         support: def.support || null,               // falls off when the block over there is gone
         climb: !!def.climb,
         slippery: !!def.slippery, bouncy: !!def.bouncy, burns: !!def.burns,
-        soft: !!def.soft, log: !!def.log,
+        soft: !!def.soft, log: !!def.log, leafy: !!def.leafy,
+        spring: def.spring || null,                 // the liquid that keeps pouring out
+        animal: def.animal || null,                 // not a block: puts an animal in the world
+        connects: !!def.connects,                   // a fence: its shape depends on the neighbours
+        tall: !!def.tall,                           // too high to step or hop over
         flatIcon: def.flatIcon || null
     };
     ID[def.name] = block.id;
@@ -245,10 +297,64 @@ SIDES.forEach((s, dir) => add({
     ...TORCH, name: `torch_${s}`, dir, support: DIRECTIONS[dir], boxes: [turn([0.4375, 0.2, 0.02, 0.5625, 0.825, 0.145], dir)]
 }));
 
+// Fences join up with fences, gates and walls next to them. For each combination
+// of neighbours (one bit per direction) the shape is worked out once.
+const FENCE_SHAPES = [], FENCE_WALLS = [], WALL_SHAPES = [];
+for (let mask = 0; mask < 16; mask++) {
+    const fence = [[0.375, 0, 0.375, 0.625, 1, 0.625]], wall = [[0.25, 0, 0.25, 0.75, 1, 0.75]], stop = [[0.375, 0, 0.375, 0.625, 1.5, 0.625]];
+    for (let dir = 0; dir < 4; dir++) {
+        if (!(mask & (1 << dir))) continue;
+        fence.push(turn([0.4375, 0.36, 0, 0.5625, 0.54, 0.375], dir), turn([0.4375, 0.72, 0, 0.5625, 0.9, 0.375], dir));
+        wall.push(turn([0.3125, 0, 0, 0.6875, 0.85, 0.25], dir));
+        stop.push(turn([0.375, 0, 0, 0.625, 1.5, 0.375], dir));
+    }
+    FENCE_SHAPES.push(fence); WALL_SHAPES.push(wall); FENCE_WALLS.push(stop);
+}
+for (const [name, label, tile] of [['fence', 'Oak fence', 'planks'], ['fence_dark', 'Dark fence', 'planks_dark'], ['fence_white', 'White fence', 'fence_white'], ['wall_cobble', 'Cobblestone wall', 'cobble']]) {
+    add({ name, label, cat: 8, tiles: tile, kind: 'fence', connects: true, tall: true, boxes: FENCE_SHAPES[0] });
+}
+SIDES.slice(0, 2).forEach((s, dir) => {
+    for (const open of [false, true]) {
+        const bars = open
+            ? [[0, 0.3, 0.44, 0.125, 1, 0.56], [0.875, 0.3, 0.44, 1, 1, 0.56], [0, 0.4, 0, 0.1, 0.9, 0.44], [0.9, 0.4, 0, 1, 0.9, 0.44]]
+            : [[0, 0.3, 0.44, 0.125, 1, 0.56], [0.875, 0.3, 0.44, 1, 1, 0.56], [0.125, 0.4, 0.46, 0.875, 0.55, 0.54], [0.125, 0.75, 0.46, 0.875, 0.9, 0.54], [0.42, 0.55, 0.46, 0.58, 0.75, 0.54]];
+        add({
+            name: dir || open ? `gate_${s}${open ? '_open' : ''}` : 'gate', item: 'gate', label: 'Fence gate', cat: dir || open ? -1 : 8,
+            kind: 'gate', dir, open, tiles: 'planks', solid: !open, tall: true, boxes: bars.map(b => turn(b, dir))
+        });
+    }
+});
+
+function fenceMask(get, x, y, z) {
+    let mask = 0;
+    DIRECTIONS.forEach(([dx, , dz], dir) => {
+        const other = BLOCKS[get(x + dx, y, z + dz)];
+        if (other && (other.connects || other.kind === 'gate' || other.full)) mask |= 1 << dir;
+    });
+    return mask;
+}
+
+// The boxes you see and can point at; get(x, y, z) gives a block id.
+export function shapeOf(block, get, x, y, z) {
+    if (!block.connects) return block.boxes;
+    return (block.name === 'wall_cobble' ? WALL_SHAPES : FENCE_SHAPES)[fenceMask(get, x, y, z)];
+}
+const GATE_WALLS = [[[0, 0, 0.4, 1, 1.5, 0.6]], [[0.4, 0, 0, 0.6, 1.5, 1]]];
+// The boxes you bump into: fences count as one and a half blocks high.
+export function wallsOf(block, get, x, y, z) {
+    if (block.connects) return FENCE_WALLS[fenceMask(get, x, y, z)];
+    return block.kind === 'gate' ? GATE_WALLS[block.dir] : block.boxes;
+}
+
+// Animals sit in the inventory like blocks, but come alive when placed.
+for (const animal of ['cow', 'pig', 'sheep', 'chicken', 'rabbit', 'llama', 'fish']) {
+    add({ name: `egg_${animal}`, label: NICE(animal), cat: 6, kind: 'egg', animal, solid: false, layer: 'cutout', flatIcon: [`egg_${animal}`] });
+}
+
 // Liquids: a source never runs dry; flows get lower the further they run.
 export const LIQUIDS = {
-    water: { levels: 5, delay: 0.16, layer: 'liquid', cat: 3 },
-    lava: { levels: 3, delay: 0.5, layer: 'glow', cat: 3, light: 0xFF6A00, burns: true }
+    water: { levels: 5, delay: 0.16, layer: 'liquid', cat: 7 },
+    lava: { levels: 3, delay: 0.5, layer: 'glow', cat: 7, light: 0xFF6A00, burns: true }
 };
 for (const [name, l] of Object.entries(LIQUIDS)) {
     for (let level = 0; level <= l.levels; level++) {

@@ -23,7 +23,10 @@
             <img id="logo" src="img/logo.svg" alt="PimCraft">
             <p id="menu-message" role="status">LOADING...</p>
             <button class="menu-btn primary" id="playBtn">PLAY</button>
-            <button class="menu-btn" id="modeBtn">Mode: Adventure</button>
+            <div class="menu-row">
+                <button class="menu-btn" id="modeBtn">Mode: Adventure</button>
+                <button class="menu-btn" id="seasonBtn">Season: Summer</button>
+            </div>
             <div class="menu-row">
                 <button class="menu-btn" id="newBtn">New World</button>
                 <button class="menu-btn" id="saveBtn">Save World</button>
@@ -38,6 +41,7 @@
                     <button class="menu-btn small" id="soundBtn">Sound: ON</button>
                     <input type="range" id="soundVolume" min="0" max="100" step="5" aria-label="Sound volume">
                 </div>
+                <button class="menu-btn small" id="trackBtn">Track: Drift</button>
                 <button class="menu-btn small" id="helpBtn">Controls</button>
             </div>
             <p id="tip"></p>
@@ -63,6 +67,7 @@
                     <tr><th>E / Q</th><td>Fly up / down</td></tr>
                     <tr><th>M / N</th><td>Music / sound</td></tr>
                     <tr><th>, / .</th><td>Music volume</td></tr>
+                    <tr><th>K</th><td>Next music track</td></tr>
                 </table>
                 <table id="pad-help">
                     <caption>CONTROLLER</caption>
@@ -108,6 +113,7 @@
         <div>FPS: <span id="fps">0</span></div>
         <div>Block: <span id="blockName">Grass</span></div>
         <div>Mode: <span id="mode-name">Adventure</span></div>
+        <div>Land: <span id="land-name"></span></div>
         <div class="adventure">Health: <span id="hp-val">100</span>%</div>
         <div>Tool: <span id="weaponName">Pickaxe</span></div>
         <div class="adventure">Bunnies: <span id="bunny-count">0</span></div>
@@ -119,6 +125,7 @@
     <div id="toast"></div>
     <div id="boss"><div>BUNNY KING</div><div id="boss-track"><div id="boss-bar"></div></div></div>
 
+    <div id="item-name" role="status"></div>
     <div id="toolbar-container">
         <div class="slot" id="tool-slot"></div>
         <div id="toolbar"></div>

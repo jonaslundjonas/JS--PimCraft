@@ -322,8 +322,28 @@ input[type=range].pad-selected { outline: 4px solid #ffe066; outline-offset: 2px
 .slot { width: 48px; height: 48px; }
 
 .build .adventure { display: none; }
-#modeBtn { min-width: 300px; background: #2f6fb0; }
+#modeBtn { background: #2f6fb0; }
+#seasonBtn { background: #4a8f3c; }
+.spring #seasonBtn { background: #c0568a; }
+.autumn #seasonBtn { background: #b8601c; }
+.winter #seasonBtn { background: #5b8fb5; }
 .build #modeBtn { background: #c2761a; }
 #toolbar-container { display: flex; align-items: center; gap: 12px; }
 #tool-slot { border-color: #9fd0ff; }
 @media (max-height: 620px) { .menu-btn { padding: 10px 14px; margin: 4px; } #menu-message { margin: 8px 0; } #logo { width: min(480px, 90vw); } }
+
+#item-name {
+    position: absolute;
+    bottom: 92px;
+    width: 100%;
+    text-align: center;
+    color: white;
+    font-size: 14px;
+    line-height: 1.6;
+    text-shadow: 2px 2px 0 #000;
+    opacity: 0;
+    transition: opacity 0.35s;
+    pointer-events: none;
+}
+#item-name small { display: block; font-size: 9px; color: #ffe9a8; }
+.title #item-name { display: none; }

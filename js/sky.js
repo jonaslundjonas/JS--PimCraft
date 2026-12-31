@@ -64,6 +64,7 @@ export class Sky {
         this.darkness = 0;
         this.time = 0;
         this.clock = START_OF_DAY;      // 0..1, one full day
+        this.warmth = [1, 1, 1];        // the season's color
         this.low = new THREE.Color();
         this.sunDirection = new THREE.Vector3(0, 1, 0);
         scene.background = new THREE.Color();
@@ -180,6 +181,9 @@ export class Sky {
         // One light plays both sun and moon; it fades out while they change places.
         const shine = Math.min(1, Math.abs(height) * 6);
         this.blend('sun', day, sunset, this.sun.color);
+        this.sun.color.r *= this.warmth[0];
+        this.sun.color.g *= this.warmth[1];
+        this.sun.color.b *= this.warmth[2];
         this.sun.intensity = (height > 0 ? 0.72 : 0.3) * shine * brightness;
         this.sunDirection.set(Math.cos(angle) * 0.9, Math.sin(angle), 0.38).normalize();
         const from = this.sunDirection.clone();

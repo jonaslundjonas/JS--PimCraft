@@ -1,4 +1,4 @@
-import { CATEGORIES, PLACEABLE } from '../world/blocks.js';
+import { CATEGORIES, PLACEABLE, SHOWN } from '../world/blocks.js';
 import { WEAPONS } from '../weapons.js';
 import { drawIcon, drawToolIcon } from './icons.js';
 
@@ -15,8 +15,8 @@ export class Inventory {
         this.items = [];
         this.selected = 0;
         this.addGroup('Tools and weapons', WEAPONS.map((tool, index) => ({ label: tool.label, help: tool.help, tool: index, icon: drawToolIcon(tool) })));
-        for (const [c, title] of CATEGORIES.entries()) {
-            this.addGroup(title, PLACEABLE.filter(b => b.category === c).map(block => ({ label: block.label, block, icon: drawIcon(block, textures) })));
+        for (const c of SHOWN) {
+            this.addGroup(CATEGORIES[c], PLACEABLE.filter(b => b.category === c).map(block => ({ label: block.label, block, icon: drawIcon(block, textures) })));
         }
         $('inventoryClose').addEventListener('click', () => this.onClose());
         this.point(0);

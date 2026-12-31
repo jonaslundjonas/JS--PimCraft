@@ -1,6 +1,10 @@
-import { ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, PLAYER, POWERUPS, REACH, START_OF_DAY } from './config.js';
-import { AIR, BLOCKS } from './world/blocks.js';
-import { alsoRemoved, plan, toggledDoor } from './world/placing.js';
+import { ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, MOBS, PLAYER, POWERUPS, REACH, START_OF_DAY } from './config.js';
+import { AIR, BLOCKS, shapeOf } from './world/blocks.js';
+import { BIOMES } from './world/terrain.js';
+import { SEASONS, SEASON_NAMES } from './world/seasons.js';
+import { Weather } from './weather.js';
+import { Birds } from './birds.js';
+import { alsoRemoved, plan, toggled } from './world/placing.js';
 import { Liquids } from './world/liquids.js';
 import { bodyInBlock } from './world/physics.js';
 import { animateLiquids, createBlockTextures } from './world/textures.js';
@@ -46,6 +50,8 @@ class Game {
         this.history = new History(this.world);
         this.tnt = new Tnt(this.scene, this.world, textures);
         this.sky = new Sky(this.scene, this.world);
+        this.weather = new Weather(this.scene, this.world);
+        this.birds = new Birds(this.scene, this.world);
         this.quality = new Quality(this.renderer, this.sky.sun);
         this.player = new Player(this.scene, this.camera, this.world);
         this.hook = new Hook(this.scene, this.world, this.player);
@@ -66,12 +72,20 @@ class Game {
             onMusic: () => this.audio.toggleMusic(),
             onSound: () => this.audio.toggleSound(),
             onMode: () => this.setMode(!this.build),
+            onSeason: () => this.setSeason(SEASON_NAMES[(SEASON_NAMES.indexOf(this.season) + 1) % SEASON_NAMES.length]),
             onMusicVolume: v => this.audio.setMusicVolume(v),
+            onTrack: () => this.audio.nextTrack(),
             onSoundVolume: v => { this.audio.setSoundVolume(v); this.audio.play('select'); }
         });
         this.inventory = new Inventory(textures, {
-            onTake: block => this.toolbar.take(block.name),
-            onTool: index => this.weapons.select(index),
+            onTake: block => {
+                this.toolbar.take(block.name);
+                this.hud.showName(block.label);
+            },
+            onTool: index => {
+                this.weapons.select(index);
+                this.hud.showName(this.weapons.current.label, this.weapons.current.help);
+            },
             onClose: () => this.closeInventory()
         });
         this.gamepad = new GamepadReader(this.input, this.menu, this.inventory);
@@ -86,11 +100,13 @@ class Game {
 
         this.time = 0;
         this.titleTime = 0;
+        this.titleHeight = null;
         this.setTitle(true);
         this.useCooldown = 0;
         this.placeCooldown = 0;
         this.lastFrame = performance.now();
         this.build = this.rememberedMode();
+        this.setSeason(this.rememberedSeason());
         this.restart();
         requestAnimationFrame(() => this.frame());
     }
@@ -102,6 +118,11 @@ class Game {
         input.onAudio = which => {
             if (which === 'music') audio.toggleMusic();
             else if (which === 'sound') audio.toggleSound();
+            else if (which === 'track') {
+                audio.nextTrack();
+                hud.toast(`MUSIC: ${audio.trackLabel.toUpperCase()}`);
+                return;
+            }
             else audio.setMusicVolume(Math.round((audio.music ? audio.musicVolume : 0) * 10 + (which === 'louder' ? 1 : -1)) / 10);
             hud.toast(which === 'sound' ? `SOUND ${audio.sound ? 'ON' : 'OFF'}`
                 : `MUSIC ${audio.music ? Math.round(audio.musicVolume * 100) + '%' : 'OFF'}`);
@@ -114,7 +135,7 @@ class Game {
         };
         input.onPick = () => {
             const hit = this.world.raycast(player.eye, player.lookDirection, this.reach);
-            if (hit) { toolbar.take(BLOCKS[hit.id].item); audio.play('select'); }
+            if (hit) { toolbar.take(BLOCKS[hit.id].item); nameBlock(); }
         };
         input.onUndo = () => {
             if (!this.build) { hud.toast('UNDO WORKS IN BUILD MODE'); return; }
@@ -134,12 +155,16 @@ class Game {
             this.particles.burst(at, 0xDDDDDD);
         };
         input.onFly = () => player.setFlying(!player.flying);
-        input.onSelect = i => { toolbar.select(i); audio.play('select'); };
-        input.onScroll = step => { toolbar.scroll(step); audio.play('select'); };
+        const nameBlock = () => {
+            hud.showName(toolbar.block.label);
+            audio.play('select');
+        };
+        input.onSelect = i => { toolbar.select(i); nameBlock(); };
+        input.onScroll = step => { toolbar.scroll(step); nameBlock(); };
         input.onWeapon = step => {
             weapons.step(step);
             audio.play('select');
-            if (weapons.current.help) hud.toast(`${weapons.current.label.toUpperCase()}: ${weapons.current.help}`);
+            hud.showName(weapons.current.label, weapons.current.help);
         };
         input.onPlaying = playing => {
             audio.start();
@@ -191,6 +216,8 @@ class Game {
             gamepad.rumble(0.4, 150);
         };
         mobs.onKill = mob => this.killed(mob);
+        mobs.onVoice = mob => audio.play(mob.voice, mob.pos);
+        this.birds.onCall = at => audio.play('chirp', at);
     }
 
     // --- Adventure or Build ---
@@ -209,11 +236,28 @@ class Game {
         this.player.safe = this.build;
         this.menu.setMode(this.build);
         this.hud.setMode(this.build);
-        this.mobs.clear();
+        this.mobs.clear(true);
         this.powerups.clear();
         this.projectiles.clear();
         if (this.build) this.player.fill(); else this.mobs.populate(this.player);
         this.updateHud();
+    }
+
+    // --- Seasons ---
+    setSeason(name) {
+        this.season = name;
+        try { localStorage.setItem('pimcraft-season', name); } catch { /* not remembered */ }
+        this.menu.setSeason(name, SEASONS[name].label);
+        this.sky.warmth = SEASONS[name].warmth;
+        this.weather.setSeason(name);
+        this.world.setSeason(name);
+    }
+
+    rememberedSeason() {
+        try {
+            const name = localStorage.getItem('pimcraft-season');
+            return SEASON_NAMES.includes(name) ? name : 'summer';
+        } catch { return 'summer'; }
     }
 
     get reach() { return this.build ? BUILD_REACH : REACH; }
@@ -225,14 +269,16 @@ class Game {
         this.world.edits = new Map();
         this.world.noTrees = new Set();
         this.sky.clock = START_OF_DAY;
-        this.restart();
+        this.restart(null, []);
         this.setTitle(true);
         this.menu.message('A NEW WORLD IS READY', 'good');
     }
 
     // Starts over in the current world. Everything that was built stays.
-    restart(saved = null) {
+    // animals: the ones you placed, which also stay unless told otherwise.
+    restart(saved = null, animals = this.mobs.describePlaced()) {
         this.dead = false;
+        this.titleHeight = null;
         this.mobs.clear();
         this.particles.clear();
         this.projectiles.clear();
@@ -251,13 +297,16 @@ class Game {
             this.player.onHealth('reset');
             this.player.unstick();
         }
+        this.mobs.restorePlaced(animals);
         this.applyMode();
         this.sky.update(1, this.player.eye);
         this.world.updateLamps(1, this.player.eye);
     }
 
     save() {
-        downloadSave(createSave(this.world, this.player, this.build));
+        downloadSave(createSave(this.world, this.player, {
+            build: this.build, season: this.season, animals: this.mobs.describePlaced()
+        }));
         this.menu.message('WORLD SAVED', 'good');
     }
 
@@ -274,7 +323,8 @@ class Game {
         this.world.setSeed(data.seed, data.generation);
         this.world.edits = data.edits;
         this.world.noTrees = data.noTrees;
-        this.restart(data.player);
+        if (data.season) this.setSeason(data.season);
+        this.restart(data.player, data.animals);
         this.menu.message('WORLD LOADED', 'good');
     }
 
@@ -337,6 +387,7 @@ class Game {
             this.strike(target.mob, weapon, look, target.point);
         } else if (weapon.kind === 'tool') {
             if (weapon.mines === 'liquid') this.scoop(eye, look, block);
+            else if (weapon.mines === 'fish') this.angle(eye, look);
             else if (weapon.mines === 'hook') { if (this.hook.shoot(eye, look)) this.audio.play('hook'); }
             else if (!block) return;
             else if (weapon.mines === 'wand') this.extend(block);
@@ -402,6 +453,8 @@ class Game {
                 const angle = i / 4 * Math.PI * 2;
                 this.powerups.drop(name, x + Math.cos(angle) * 1.5, y + 0.5, z + Math.sin(angle) * 1.5, 60);
             });
+        } else if (mob.food) {
+            this.powerups.drop(mob.food, x, y + 0.5, z, 60, mob.voice === 'fish');
         } else if (Math.random() < POWERUPS.dropChance) {
             this.powerups.drop(this.powerups.randomName(this.player.health), x, y + 0.5, z, 30);
         }
@@ -443,10 +496,10 @@ class Game {
         while (world.get(x, top + 1, z) === id) top++;
         while (world.get(x, bottom - 1, z) === id) bottom--;
         const leaves = [];
-        for (let dx = -2; dx <= 2; dx++) {
-            for (let dz = -2; dz <= 2; dz++) {
-                for (let ly = top - 1; ly <= top + 3; ly++) {
-                    if (BLOCKS[world.get(x + dx, ly, z + dz)]?.name === 'leaves') leaves.push([x + dx, ly, z + dz]);
+        for (let dx = -3; dx <= 3; dx++) {
+            for (let dz = -3; dz <= 3; dz++) {
+                for (let ly = Math.max(bottom, top - 9); ly <= top + 3; ly++) {
+                    if (BLOCKS[world.get(x + dx, ly, z + dz)]?.leafy) leaves.push([x + dx, ly, z + dz]);
                 }
             }
         }
@@ -501,6 +554,17 @@ class Game {
         this.audio.play('magic', hit.point);
     }
 
+    // The fishing rod catches the fish nearest to where the hook lands.
+    angle(eye, look) {
+        const hit = this.world.raycast(eye, look, 20, true);
+        if (!hit || BLOCKS[hit.id].liquid !== 'water') { this.hud.toast('POINT AT WATER'); return; }
+        this.audio.play('splash', hit.point);
+        this.particles.burst(hit.point, 0xCFE6FF);
+        const near = this.mobs.list.filter(m => m.voice === 'fish' && m.distanceTo(hit.point) < 4.5)
+            .sort((a, b) => a.distanceTo(hit.point) - b.distanceTo(hit.point))[0];
+        if (near) this.mobs.hurt(near, 99); else this.hud.toast('NO FISH THERE. TRY CLOSER TO ONE');
+    }
+
     // The bucket takes water or lava away.
     scoop(eye, look, block) {
         const hit = this.world.raycast(eye, look, block ? Math.min(this.reach, block.distance) : this.reach, true);
@@ -514,11 +578,13 @@ class Game {
 
     placeBlock() {
         this.placeCooldown = ACTION_DELAY;
-        const hit = this.world.raycast(this.player.eye, this.player.lookDirection, this.reach);
+        const { animal } = this.toolbar.block;
+        const hit = this.world.raycast(this.player.eye, this.player.lookDirection, this.reach, animal === 'fish');
         if (!hit) return;
-        if (BLOCKS[hit.id].kind === 'door') {
+        if (animal) { this.placeAnimal(animal, hit); return; }
+        if (BLOCKS[hit.id].kind === 'door' || BLOCKS[hit.id].kind === 'gate') {
             this.placeCooldown = 0.4;
-            this.change(toggledDoor(hit), 'door');
+            this.change(toggled(hit), 'door');
             return;
         }
         if (BLOCKS[hit.id].blast && !BLOCKS[this.toolbar.block.id].blast) {
@@ -529,6 +595,17 @@ class Game {
         const wanted = plan(this.world, this.toolbar.block, hit, this.player.yawObject.rotation.y);
         if (typeof wanted === 'string') { this.hud.toast(wanted); return; }
         this.change(wanted, this.toolbar.block.liquid ? 'splash' : 'place');
+    }
+
+    placeAnimal(name, hit) {
+        this.placeCooldown = 0.4;
+        if (!this.build) { this.hud.toast('ANIMALS CAN BE PLACED IN BUILD MODE'); return; }
+        if (this.mobs.placed.length >= MOBS.maxPlaced) { this.hud.toast(`${MOBS.maxPlaced} ANIMALS IS THE MOST`); return; }
+        const inside = name === 'fish' && BLOCKS[hit.id].liquid === 'water';
+        const [nx, ny, nz] = inside ? [0, 0, 0] : hit.normal;
+        const mob = this.mobs.place(name, hit.x + nx + 0.5, hit.y + ny + (inside ? 0.2 : 0.01), hit.z + nz + 0.5);
+        if (!mob) { this.hud.toast(name === 'fish' ? 'FISH NEED WATER' : 'NO ROOM HERE'); return; }
+        this.audio.play(mob.voice, mob.pos);
     }
 
     inTheWay({ x, y, z, id }) {
@@ -578,10 +655,21 @@ class Game {
         animateLiquids(this.titleTime);
         const { x, y, z } = this.player.pos;
         const angle = this.titleTime * 0.06;
-        const height = Math.max(y, this.world.terrain.surface(Math.floor(x), Math.floor(z))) + 13;
-        this.titleCamera.position.set(x + Math.sin(angle) * 20, height + Math.sin(angle * 2.3) * 1.5, z + Math.cos(angle) * 20);
+        const sin = Math.sin(angle), cos = Math.cos(angle);
+        // Stay above the trees, here and on the way to the middle.
+        let wanted = Math.max(y, this.world.terrain.surface(Math.floor(x), Math.floor(z))) + 13;
+        for (const d of [24, 20, 16, 12]) {
+            for (const side of [-3, 0, 3]) {
+                wanted = Math.max(wanted, this.world.topOf(Math.floor(x + sin * d + cos * side), Math.floor(z + cos * d - sin * side)) + 4);
+            }
+        }
+        if (this.titleHeight === null) this.titleHeight = wanted;
+        this.titleHeight += (wanted - this.titleHeight) * Math.min(1, dt * 0.8);
+        const height = this.titleHeight;
+        this.titleCamera.position.set(x + sin * 20, height + Math.sin(angle * 2.3) * 1.2, z + cos * 20);
         this.titleCamera.lookAt(x, height - 9, z);
         this.sky.update(dt, this.titleCamera.position);
+        this.scenery(dt, this.titleCamera.position);
     }
 
     update(dt) {
@@ -598,12 +686,12 @@ class Game {
         this.liquids.update(dt);
         animateLiquids(this.time);
         this.world.update(player.pos.x, player.pos.z, CHUNK_BUDGET_MS);
-        if (!this.dead && !this.build) this.mobs.update(dt, player, this.time);
+        if (!this.dead) this.mobs.update(dt, player, this.time, this.build);
         if (!this.dead) this.projectiles.update(dt, this.mobs, player);
         if (!this.dead) this.tnt.update(dt);
         if (this.dead) return this.gameOver();
 
-        if (!this.build) this.powerups.update(dt, player);
+        this.powerups.update(dt, player, !this.build);
         this.particles.update(dt);
         const speed = player.onGround ? Math.hypot(player.velocity.x, player.velocity.z) : 0;
         this.weapons.update(dt, using, speed);
@@ -613,13 +701,21 @@ class Game {
         if (aimed) this.frameBlock(aimed);
         this.sky.update(dt, eye);
         this.world.updateLamps(dt, eye, 0.45 + 0.55 * Math.max(this.sky.night, this.sky.darkness));
+        this.scenery(dt, eye);
         this.audio.update(eye, this.sky.darkness);
         this.updateHud();
     }
 
+    // Birds and falling snow or leaves, in the game and behind the title.
+    scenery(dt, eye) {
+        const under = this.sky.darkness > 0.5 || !!this.sky.liquid;
+        this.birds.update(dt, eye, this.sky.night, under);
+        this.weather.update(dt, eye, under, 1 - this.sky.night);
+    }
+
     // Fits the frame around the whole block, or around a door or torch.
     frameBlock({ x, y, z, id }) {
-        const boxes = BLOCKS[id].boxes || [[0, 0, 0, 1, 1, 1]];
+        const boxes = shapeOf(BLOCKS[id], this.world.getter, x, y, z) || [[0, 0, 0, 1, 1, 1]];
         const low = [0, 1, 2].map(i => Math.min(...boxes.map(b => b[i])));
         const high = [3, 4, 5].map(i => Math.max(...boxes.map(b => b[i])));
         this.outline.position.set(x + (low[0] + high[0]) / 2, y + (low[1] + high[1]) / 2, z + (low[2] + high[2]) / 2);
@@ -630,6 +726,8 @@ class Game {
         const boss = this.mobs.king;
         this.lastBoss = boss;
         this.hud.setBunnies(this.mobs.bunnyCount, this.mobs.untilKing);
+        const { terrain } = this.world, p = this.player.pos;
+        this.hud.setLand(terrain.biome ? BIOMES[terrain.biome(Math.floor(p.x), Math.floor(p.z))].label : 'Green hills');
         this.hud.setBoosts(this.player.boosts);
         this.hud.setBoss(boss);
     }

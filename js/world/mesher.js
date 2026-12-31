@@ -1,5 +1,6 @@
 import { CHUNK_SIZE, WORLD_BOTTOM } from '../config.js';
-import { AIR, BLOCKS, ID, LAYERS, liquidHeight } from './blocks.js';
+import { AIR, BLOCKS, ID, LAYERS, liquidHeight, shapeOf } from './blocks.js';
+import { SEASONS } from './seasons.js';
 
 const S = CHUNK_SIZE;
 const P = S + 2;                        // the section plus one block around it
@@ -42,15 +43,14 @@ function fillPadded(world, chunk, data, y0) {
     }
 }
 
-// Large soft patches of lighter and darker land, plus a little variation per block.
-function tint(id, x, y, z, terrain, out) {
+// The color of the landscape for grass and leaves, plus a little variation per block.
+function tint(block, x, y, z, terrain, tints, column, out) {
     const grain = 0.94 + terrain.random(x, y, z, 5) * 0.1;
     out[0] = out[1] = out[2] = grain;
-    if (id === ID.grass || id === ID.leaves) {
-        const patch = Math.sin(x * 0.07 + Math.sin(z * 0.05) * 2) * Math.sin(z * 0.06 + 1.3);
-        out[0] *= 1 + patch * 0.16;
-        out[1] *= 1 + patch * 0.04;
-        out[2] *= 1 - patch * 0.18;
+    if (block.id === ID.grass || block.leafy) {
+        out[0] *= tints[column];
+        out[1] *= tints[column + 1];
+        out[2] *= tints[column + 2];
     }
 }
 
@@ -74,12 +74,17 @@ function addPlant(o, tile, x, y, z, random, color) {
     }
 }
 
-// What grows on a grass block, if anything.
-function plantFor(roll, meadow) {
-    if (roll < 0.1) return 'plant_grass';
-    if (roll < 0.135) return 'plant_tall';
-    if (meadow > 0.35 && roll < 0.21) return ['plant_red', 'plant_yellow', 'plant_blue'][Math.floor(roll * 1000) % 3];
-    if (roll > 0.996) return 'plant_shroom';
+// What grows on the ground, if anything.
+function plantFor(roll, meadow, flora, season) {
+    const flowers = flora.flowers * season.flowers * (meadow > 0.35 ? 1 : flora.flowers > 0.2 ? 0.6 : 0.12);
+    for (const [name, chance] of [
+        ['plant_grass', season.snow ? 0.015 : flora.grass], ['plant_tall', season.snow ? 0 : flora.tall],
+        ['plant_fern', season.snow ? 0 : flora.fern], ['plant_dead', flora.dead + (season.snow ? flora.grass * 0.08 : 0)],
+        ['plant_shroom', season.snow ? 0 : flora.shrooms], ['flower', flowers]
+    ]) {
+        if (roll < chance) return name === 'flower' ? ['plant_red', 'plant_yellow', 'plant_blue'][Math.floor(roll * 1000) % 3] : name;
+        roll -= chance;
+    }
     return null;
 }
 
@@ -109,7 +114,8 @@ function addFace(o, face, tile, x, y, z, box, uv, shade, color) {
 
 // Stairs, doors, windows, torches: everything that is not a whole cube.
 function addShape(o, block, textures, x, y, z, here, color) {
-    for (const box of block.boxes) {
+    const nearby = (bx, by, bz) => padded[at(bx, by, bz)];
+    for (const box of shapeOf(block, nearby, x, y, z)) {
         for (let f = 0; f < 6; f++) {
             const face = FACES[f];
             const axis = face.n.findIndex(v => v !== 0);
@@ -152,6 +158,14 @@ export function buildSection(world, chunk, sy, textures, deep) {
     if (!data) return [];
     const y0 = sy * S;
     const { terrain } = world;
+    const season = SEASONS[world.season];
+    const tints = chunk.tints(terrain);
+    // The pictures of this season. Where not every tree changes, groups of trees do.
+    const picture = (tile, x, z) => {
+        const other = season.tiles[tile];
+        if (!other || (season.share < 1 && terrain.random((chunk.x0 + x) >> 3, 0, (chunk.z0 + z) >> 3, 60) > season.share)) return tile;
+        return other;
+    };
     fillPadded(world, chunk, data, y0);
     const out = {};
     for (const layer of LAYERS) out[layer] = { pos: [], nor: [], uv: [], col: [], idx: [] };
@@ -177,11 +191,14 @@ export function buildSection(world, chunk, sy, textures, deep) {
                     const visible = !FULL[neighbour] && !(block.layer === 'glass' && neighbour !== AIR && BLOCKS[neighbour].layer === 'glass' && !BLOCKS[neighbour].boxes);
                     if (!visible || y0 + y + face.n[1] < WORLD_BOTTOM) continue;
                     if (!tinted) {
-                        tint(id, chunk.x0 + x, y0 + y, chunk.z0 + z, terrain, color);
+                        tint(block, chunk.x0 + x, y0 + y, chunk.z0 + z, terrain, tints, (x + z * S) * 3, color);
+                        // Snow, blossom and autumn leaves already have the right color.
+                        const changed = (id === ID.grass || block.leafy) && picture(block.faces[2], x, z) !== block.faces[2];
+                        if (changed) color.fill(0.94 + terrain.random(chunk.x0 + x, y0 + y, chunk.z0 + z, 5) * 0.1);
                         tinted = true;
                     }
 
-                    const t = textures.uv[block.faces[f]];
+                    const t = textures.uv[picture(block.faces[f], x, z)];
                     const v = o.pos.length / 3;
                     for (let k = 0; k < 4; k++) {
                         const p = face.c[k], [a, b] = face.around[k];
@@ -198,12 +215,16 @@ export function buildSection(world, chunk, sy, textures, deep) {
                     else o.idx.push(v + 1, v + 2, v + 3, v + 1, v + 3, v);
                 }
 
-                if (id === ID.grass && padded[here + P * P] === AIR) {
+                const soil = id === ID.grass || id === ID.sand || id === ID.red_sand;
+                if (soil && padded[here + P * P] === AIR) {
                     const wx = chunk.x0 + x, wy = y0 + y, wz = chunk.z0 + z;
                     const random = salt => terrain.random(wx, wy, wz, salt);
                     const meadow = Math.sin(wx * 0.11 + 2) * Math.sin(wz * 0.09);
-                    const name = plantFor(random(8), meadow);
-                    if (name) addPlant(out.cutout, textures.uv[name], x, y + 1, z, random, color);
+                    const flora = terrain.flora(wx, wz);
+                    const dry = id !== ID.grass;
+                    const roll = random(8);
+                    const name = dry ? (roll < flora.dead ? 'plant_dead' : null) : plantFor(roll, meadow, flora, season);
+                    if (name) addPlant(out.cutout, textures.uv[name], x, y + 1, z, random, dry || name === 'plant_dead' ? WHITE : color);
                 }
             }
         }

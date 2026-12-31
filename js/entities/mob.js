@@ -1,4 +1,5 @@
 import { GRAVITY, MOBS, PLAYER } from '../config.js';
+import { AIR, BLOCKS } from '../world/blocks.js';
 import { moveBody } from '../world/physics.js';
 
 const geometries = new Map();
@@ -101,7 +102,39 @@ export class Mob {
 
     face(dx, dz) { this.mesh.rotation.y = Math.atan2(dx, dz); }
 
+    // Looks a little way ahead: is there water or lava, or (for careful walkers) a deep drop?
+    badAhead(dx, dz, distance, drop = 3) {
+        const x = Math.floor(this.pos.x + dx * distance), z = Math.floor(this.pos.z + dz * distance);
+        const y0 = Math.floor(this.pos.y + 0.1);
+        for (let y = y0 + 1; y >= y0 - 3; y--) {
+            const id = this.world.get(x, y, z);
+            if (id === AIR) continue;
+            if (BLOCKS[id].liquid) return true;
+            if (BLOCKS[id].solid) return y0 - y - 1 > drop;
+        }
+        return drop < 4;
+    }
+
+    // Land creatures stay out of the water: they turn aside, or wait at the shore.
+    // reach: how far this jump goes.
+    dryWay(dx, dz, reach) {
+        const base = Math.atan2(dx, dz);
+        const checks = [0.8];
+        for (let d = 1.6; d < reach + this.half; d += 0.9) checks.push(d);
+        checks.push(reach + this.half);
+        for (const turn of [0, 0.7, -0.7, 1.4, -1.4, 2.4, -2.4, Math.PI]) {
+            const x = Math.sin(base + turn), z = Math.cos(base + turn);
+            if (!checks.some(d => this.badAhead(x, z, d, 9))) return [x, z];
+        }
+        return null;
+    }
+
     hop(dx, dz, speed, up) {
+        if (speed) {
+            const way = this.dryWay(dx * Math.sign(speed), dz * Math.sign(speed), Math.abs(speed) * 2 * up / GRAVITY);
+            if (!way) speed = 0;
+            else [dx, dz] = [way[0] * Math.sign(speed), way[1] * Math.sign(speed)];
+        }
         const len = Math.hypot(dx, dz) || 1;
         this.velocity.x = dx / len * speed;
         this.velocity.z = dz / len * speed;
@@ -134,34 +167,60 @@ export class Mob {
             if (this.flashTimer <= 0) this.setFlash(0x000000);
         }
         this.jumpTimer -= dt;
-        this.think(dt, player, time);
-
-        const liquid = this.world.liquidAt(this.pos.x, this.pos.y + 0.35, this.pos.z);
+        // Mostly under water counts as swimming; wading through a puddle does not.
+        const liquid = this.world.liquidAt(this.pos.x, this.pos.y + this.height * 0.6, this.pos.z);
         if (liquid) {
-            // Swims to the surface, and can hop out from there.
-            this.velocity.y += (3 - this.velocity.y) * Math.min(1, dt * 6) + GRAVITY * dt;
-            this.onGround = true;
-            this.lavaTimer -= dt;
-            if (liquid === 'lava' && this.lavaTimer <= 0) {
-                this.lavaTimer = 0.5;
-                this.mobs.hurt(this, 1);
-                if (this.health <= 0) return;
+            if (!this.swim(dt, liquid)) return;
+        } else {
+            this.think(dt, player, time);
+            if (this.health <= 0) return;
+            this.velocity.y -= GRAVITY * dt;
+            if (this.onGround && !this.steady) {
+                const drag = Math.exp(-13 * dt);
+                this.velocity.x *= drag;
+                this.velocity.z *= drag;
             }
-        }
-        this.velocity.y -= GRAVITY * dt;
-        if (this.onGround) {
-            const drag = Math.exp(-13 * dt);
-            this.velocity.x *= drag;
-            this.velocity.z *= drag;
         }
         const falling = this.velocity.y;
         const wasOnGround = this.onGround;
-        const moved = moveBody(this.world, this.pos, this.velocity, this.half, this.height, dt);
+        const moved = moveBody(this.world, this.pos, this.velocity, this.half, this.height, dt, liquid ? 2.2 : this.stepHeight, liquid ? true : this.onGround);
         if (moved.wallX || moved.wallZ) this.blocked = true;
-        this.onGround = moved.ground || liquid !== null;
+        this.onGround = moved.ground;
         if (this.onGround && !wasOnGround && falling < -4) this.squash = Math.min(0.35, -falling * 0.03);
         this.animate(dt);
         if (this.onGround) this.standOn(this.world.blockUnder(this.pos), dt);
+    }
+
+    get stepHeight() { return 0; }             // creatures that hop do not climb steps
+    get steady() { return false; }
+
+    // Fell in: only the head stays above water, and it paddles to the nearest shore.
+    // Returns false when it did not survive.
+    swim(dt, liquid) {
+        this.lavaTimer -= dt;
+        if (liquid === 'lava' && this.lavaTimer <= 0) {
+            this.lavaTimer = 0.5;
+            this.mobs.hurt(this, 1);
+            if (this.health <= 0) return false;
+        }
+        const deep = this.world.liquidAt(this.pos.x, this.pos.y + this.height * 0.68, this.pos.z);
+        this.velocity.y += ((deep ? 2 : -0.8) - this.velocity.y) * Math.min(1, dt * 6);
+        this.shoreTimer = (this.shoreTimer || 0) - dt;
+        if (this.shoreTimer <= 0) {
+            this.shoreTimer = 0.7;
+            this.shore = null;
+            for (let d = 1; d <= 24 && !this.shore; d += 1.5) {
+                for (let i = 0; i < 12; i++) {
+                    const a = i / 12 * Math.PI * 2, x = Math.sin(a), z = Math.cos(a);
+                    if (this.world.isDry(Math.floor(this.pos.x + x * d), Math.floor(this.pos.z + z * d))) { this.shore = [x, z]; break; }
+                }
+            }
+        }
+        const [x, z] = this.shore || [0, 0];
+        this.velocity.x = x * 2.4;
+        this.velocity.z = z * 2.4;
+        if (this.shore) { this.face(x, z); this.heading = Math.atan2(x, z); }
+        return true;
     }
 
     animate(dt) {

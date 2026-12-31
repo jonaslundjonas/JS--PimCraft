@@ -12,6 +12,10 @@ const TIPS = [
     'BUILD MODE HAS NO ENEMIES, AND U TAKES BACK MISTAKES',
     'RIGHT CLICK TNT TO LIGHT IT, THEN RUN',
     'ONE TNT LIGHTS THE NEXT',
+    'IN BUILD MODE YOU CAN START YOUR OWN FARM',
+    'NO ANIMAL CAN JUMP OVER A FENCE',
+    'A SPRING NEVER RUNS DRY',
+    'WALK FAR: EVERY LAND LOOKS DIFFERENT',
     'WATER TURNS LAVA INTO STONE',
     'DIAMONDS HIDE DEEP DOWN IN THE CAVES',
     'THE AXE FELLS A WHOLE TREE',
@@ -19,10 +23,12 @@ const TIPS = [
 ];
 
 export class Menu {
-    constructor({ onPlay, onNew, onSave, onLoad, onMusic, onSound, onMusicVolume, onSoundVolume, onMode }) {
+    constructor({ onPlay, onNew, onSave, onLoad, onMusic, onSound, onMusicVolume, onSoundVolume, onMode, onSeason, onTrack }) {
         const fileInput = $('file-input');
         $('playBtn').addEventListener('click', onPlay);
         $('modeBtn').addEventListener('click', onMode);
+        $('seasonBtn').addEventListener('click', onSeason);
+        $('trackBtn').addEventListener('click', onTrack);
         $('newBtn').addEventListener('click', onNew);
         $('saveBtn').addEventListener('click', onSave);
         $('musicBtn').addEventListener('click', onMusic);
@@ -40,7 +46,7 @@ export class Menu {
 
         // What a controller can choose. Loading is left out: browsers only
         // open a file picker for a mouse or keyboard.
-        this.items = ['playBtn', 'modeBtn', 'newBtn', 'saveBtn', 'musicBtn', 'musicVolume', 'soundBtn', 'soundVolume', 'helpBtn'].map($);
+        this.items = ['playBtn', 'modeBtn', 'seasonBtn', 'newBtn', 'saveBtn', 'musicBtn', 'musicVolume', 'soundBtn', 'soundVolume', 'trackBtn', 'helpBtn'].map($);
         this.selected = 0;
         this.tip = Math.floor(Math.random() * TIPS.length);
         this.nextTip();
@@ -81,14 +87,21 @@ export class Menu {
     // --- What it shows ---
     help(open) { $('blocker').classList.toggle('show-help', open); }
 
-    setAudio({ music, sound, musicVolume, soundVolume }) {
+    setAudio({ music, sound, musicVolume, soundVolume, trackLabel }) {
+        $('trackBtn').innerText = `Track: ${trackLabel}`;
         $('musicVolume').value = music ? musicVolume * 100 : 0;
         $('soundVolume').value = sound ? soundVolume * 100 : 0;
         $('musicBtn').innerText = `Music: ${music ? 'ON' : 'OFF'}`;
         $('soundBtn').innerText = `Sound: ${sound ? 'ON' : 'OFF'}`;
     }
 
-    setMode(build) { $('modeBtn').innerText = build ? 'Mode: Build (no enemies)' : 'Mode: Adventure'; }
+    setMode(build) { $('modeBtn').innerText = build ? 'Mode: Build, no enemies' : 'Mode: Adventure'; }
+
+    setSeason(name, label) {
+        $('seasonBtn').innerText = `Season: ${label}`;
+        document.body.classList.remove('spring', 'summer', 'autumn', 'winter');
+        document.body.classList.add(name);
+    }
 
     // The title view is used until the first game starts.
     setTitle(title) {
