@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, WORLD_BOTTOM } from '../config.js';
+import { CHUNK_SIZE } from '../config.js';
 import { AIR, BLOCKS, ID } from './blocks.js';
 
 const S = CHUNK_SIZE;
@@ -16,7 +16,8 @@ export class Chunk {
         this.glow = new Map();          // "x,y,z" -> [x, y, z, id] of every shining block
         this.meshes = new Map();        // section y -> THREE.Mesh[]
         this.dirty = new Set();         // section ys that need a new mesh
-        this.meshed = false;
+        this.meshed = false;            // the part near the surface
+        this.deepMeshed = false;
     }
 
     get(x, y, z) {
@@ -36,8 +37,23 @@ export class Chunk {
         const i = (x - this.x0) + (z - this.z0) * S + (y - sy * S) * S * S;
         if (section[i] === id) return;
         if (this.glow.size) this.glow.delete(`${x},${y},${z}`);
-        if (id !== AIR && BLOCKS[id].light) this.glow.set(`${x},${y},${z}`, [x, y, z, id]);
+        if (id !== AIR && BLOCKS[id].light) this.addGlow(x, y, z, id);
         section[i] = id;
+    }
+
+    // Quick version of set() for filling an empty chunk from below: no old block to clean up.
+    fill(x, y, z, id) {
+        const sy = y >> 4;
+        let section = this.sections.get(sy);
+        if (!section) this.sections.set(sy, section = new Uint8Array(VOLUME));
+        section[(x & 15) + (z & 15) * S + (y & 15) * S * S] = id;
+        if (BLOCKS[id].light) this.addGlow(x, y, z, id);
+    }
+
+    // For a lava lake a few lamps are enough.
+    addGlow(x, y, z, id) {
+        if (BLOCKS[id].liquid && (x & 3) + (z & 3) + (y & 1) !== 0) return;
+        this.glow.set(`${x},${y},${z}`, [x, y, z, id]);
     }
 
     contains(x, z) {
@@ -46,14 +62,7 @@ export class Chunk {
 
     // Order matters: ground, then trees, then the player's own changes last.
     generate(terrain, edits, noTrees) {
-        for (let x = this.x0; x < this.x0 + S; x++) {
-            for (let z = this.z0; z < this.z0 + S; z++) {
-                const surface = terrain.height(x, z);
-                for (let y = WORLD_BOTTOM; y <= surface; y++) {
-                    this.set(x, y, z, terrain.groundBlock(x, y, z, surface));
-                }
-            }
-        }
+        terrain.fill(this);
 
         // Look 2 blocks outside too: those trees have leaves reaching in here.
         for (let x = this.x0 - 2; x < this.x0 + S + 2; x++) {
@@ -73,8 +82,9 @@ export class Chunk {
     addTree(terrain, x, z) {
         const base = terrain.height(x, z) + 1;
         const crown = base + terrain.treeHeight(x, z) - 1;
+        const log = terrain.treeLog(x, z);
         if (this.contains(x, z)) {
-            for (let y = base; y < crown; y++) this.set(x, y, z, ID.wood);
+            for (let y = base; y < crown; y++) this.set(x, y, z, log);
         }
         for (let dx = -2; dx <= 2; dx++) {
             for (let dz = -2; dz <= 2; dz++) {

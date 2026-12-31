@@ -1,9 +1,10 @@
 import { TILES, LAYERS } from './blocks.js';
 
 const TILE = 64;
-const COLUMNS = 8;
+const COLUMNS = 16;
 const names = Object.keys(TILES);
-const ROWS = 8;                         // 512 x 512: smaller versions then never mix two tiles
+const ROWS = 8;                         // powers of two: smaller versions then never mix two tiles
+if (names.length > COLUMNS * ROWS) throw new Error('The texture sheet is full');
 
 function speckle(ctx, count, colors, min = 2, max = 6, y1 = TILE) {
     for (let i = 0; i < count; i++) {
@@ -45,12 +46,40 @@ function drawPlant(ctx, { plant, color }) {
     }
 }
 
+// Tiles with holes in them: ladder, door and torch.
+function drawCutout(ctx, { color, style, upper }) {
+    const bar = (shade, list) => { ctx.fillStyle = shade; for (const [x, y, w, h] of list) ctx.fillRect(x, y, w, h); };
+    if (style === 'ladder') {
+        bar(color, [[8, 0, 8, 64], [48, 0, 8, 64], [4, 6, 56, 7], [4, 22, 56, 7], [4, 38, 56, 7], [4, 54, 56, 7]]);
+        bar('rgba(255,230,180,0.35)', [[8, 0, 2, 64], [48, 0, 2, 64], [4, 6, 56, 2], [4, 22, 56, 2], [4, 38, 56, 2], [4, 54, 56, 2]]);
+    } else if (style === 'torch') {
+        // The model uses the strip from 28 to 36, and the lowest 40 pixels.
+        bar(color, [[24, 34, 16, 30]]);
+        bar('#8F6844', [[28, 34, 3, 30]]);
+        bar('#FF9A1F', [[24, 24, 16, 11]]);
+        bar('#FFE98A', [[28, 26, 8, 8]]);
+    } else {
+        bar(color, [[0, 0, 64, 64]]);
+        bar('rgba(70,35,8,0.55)', [[0, 0, 64, 3], [0, 61, 64, 3], [0, 0, 3, 64], [61, 0, 3, 64], [30, 0, 3, 64]]);
+        bar('rgba(255,225,170,0.28)', [[4, 4, 25, 2], [34, 4, 26, 2], [4, 4, 2, 56], [34, 4, 2, 56]]);
+        if (upper) {
+            for (const [x, y] of [[9, 12], [38, 12], [9, 34], [38, 34]]) ctx.clearRect(x, y, 17, 17);
+        } else {
+            bar('rgba(70,35,8,0.35)', [[9, 12, 17, 40], [38, 12, 17, 40]]);
+            bar('#E8C24A', [[52, 4, 6, 9]]);
+        }
+    }
+}
+
 function drawTile(ctx, tile) {
     if (tile.plant) { drawPlant(ctx, tile); return; }
     const { color, style } = tile;
     const size = TILE;
+    if (style === 'ladder' || style === 'torch' || style === 'door') { drawCutout(ctx, tile); return; }
+    ctx.globalAlpha = tile.alpha || 1;
     ctx.fillStyle = color;
     ctx.fillRect(0, 0, size, size);
+    ctx.globalAlpha = 1;
 
     if (style === 'grass') {
         speckle(ctx, 130, ['rgba(255,255,170,0.13)', 'rgba(20,80,20,0.16)', 'rgba(140,220,90,0.18)'], 2, 7);
@@ -91,14 +120,105 @@ function drawTile(ctx, tile) {
         speckle(ctx, 120, ['#2F6B28', '#4B9A3E', '#5DB04B', '#285C22'], 4, 10);
         speckle(ctx, 26, ['#1D4519', '#82CC62'], 2, 6);
     } else if (style === 'glass') {
-        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(0, 0, size, size);
+        ctx.strokeStyle = 'rgba(255,255,255,0.75)';
         ctx.lineWidth = 4;
         ctx.strokeRect(0, 0, size, size);
-        ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
         ctx.beginPath();
         ctx.moveTo(10, 54); ctx.lineTo(20, 44);
         ctx.moveTo(15, 59); ctx.lineTo(35, 39);
         ctx.stroke();
+    } else if (style === 'window') {
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        for (let i = 0; i < 5; i++) ctx.fillRect(12 + i * 3, 24 - i * 3, 4, 4);
+        ctx.fillStyle = '#8A5A2E';
+        for (const [x, y, w, h] of [[0, 0, 64, 7], [0, 57, 64, 7], [0, 0, 7, 64], [57, 0, 7, 64], [29, 0, 6, 64], [0, 29, 64, 6]]) ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#B07B45';
+        for (const [x, y, w, h] of [[2, 2, 60, 2], [2, 2, 2, 60], [30, 7, 2, 50], [7, 30, 50, 2]]) ctx.fillRect(x, y, w, h);
+    } else if (style === 'water') {
+        speckle(ctx, 40, ['rgba(255,255,255,0.10)', 'rgba(10,40,140,0.14)'], 6, 18);
+        speckle(ctx, 9, ['rgba(255,255,255,0.35)'], 3, 9);
+    } else if (style === 'birch') {
+        speckle(ctx, 40, ['rgba(0,0,0,0.05)'], 4, 12);
+        ctx.fillStyle = '#3C3833';
+        for (let i = 0; i < 11; i++) ctx.fillRect(Math.floor(Math.random() * 13) * 4, 2 + i * 6, 6 + Math.floor(Math.random() * 4) * 4, 2 + (i % 2) * 2);
+    } else if (style === 'snow_side') {
+        speckle(ctx, 90, ['rgba(0,0,0,0.13)', 'rgba(255,220,170,0.12)'], 3, 8);
+        for (let x = 0; x < 64; x += 4) {
+            ctx.fillStyle = '#F4F8FF';
+            ctx.fillRect(x, 0, 4, 12 + Math.floor(Math.random() * 4) * 4);
+        }
+    } else if (style === 'stone_bricks') {
+        speckle(ctx, 60, ['rgba(0,0,0,0.08)', 'rgba(255,255,255,0.08)'], 4, 12);
+        for (const [x, y, w, h] of [[0, 0, 64, 32], [-32, 32, 64, 32], [32, 32, 64, 32]]) {
+            ctx.fillStyle = 'rgba(255,255,255,0.2)';
+            ctx.fillRect(x + 2, y + 2, w - 4, 2);
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y, 2, h);
+        }
+    } else if (style === 'sandstone') {
+        speckle(ctx, 60, ['rgba(120,80,20,0.1)', 'rgba(255,255,230,0.2)'], 4, 12);
+        ctx.fillStyle = 'rgba(120,85,30,0.35)';
+        for (const y of [14, 18, 46]) ctx.fillRect(0, y, 64, 2);
+        ctx.fillStyle = 'rgba(255,255,230,0.5)';
+        ctx.fillRect(0, 0, 64, 3);
+    } else if (style === 'gravel') {
+        speckle(ctx, 150, ['#6F6863', '#A59C95', '#807872', '#BDB4AC', '#5E5853'], 4, 9);
+    } else if (style === 'obsidian') {
+        speckle(ctx, 70, ['rgba(120,70,190,0.25)', 'rgba(0,0,0,0.35)', 'rgba(180,130,255,0.12)'], 3, 14);
+    } else if (style === 'ore') {
+        speckle(ctx, 70, ['rgba(0,0,0,0.09)', 'rgba(255,255,255,0.09)'], 6, 18);
+        for (const [x, y] of [[10, 10], [38, 8], [24, 28], [46, 34], [8, 42], [32, 48]]) {
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.fillRect(x - 2, y - 2, 14, 12);
+            ctx.fillStyle = tile.gem[0];
+            ctx.fillRect(x, y, 10, 8);
+            ctx.fillStyle = tile.gem[1];
+            ctx.fillRect(x, y, 5, 4);
+        }
+    } else if (style === 'books') {
+        ctx.fillStyle = '#5E3D1E';
+        ctx.fillRect(4, 5, 56, 23); ctx.fillRect(4, 36, 56, 23);
+        const covers = ['#C0392B', '#2E6DB4', '#2E9E3A', '#D9A521', '#7D3FA8', '#E07B39'];
+        for (const y of [5, 36]) {
+            for (let x = 5, i = y; x < 56; i++) {
+                const w = 5 + (i * 7) % 4, h = 17 + (i * 5) % 6;
+                ctx.fillStyle = covers[i % 6];
+                ctx.fillRect(x, y + 23 - h, w, h);
+                ctx.fillStyle = 'rgba(255,255,255,0.45)';
+                ctx.fillRect(x + 1, y + 27 - h, w - 2, 2);
+                x += w + 1;
+            }
+        }
+    } else if (style === 'hay') {
+        for (let x = 0; x < 64; x += 2) {
+            ctx.fillStyle = ['#C79B2A', '#E6C654', '#B98A1E', '#F0D670'][Math.floor(Math.random() * 4)];
+            ctx.fillRect(x, 0, 2, 64);
+        }
+        ctx.fillStyle = '#A8432E';
+        ctx.fillRect(0, 14, 64, 5); ctx.fillRect(0, 45, 64, 5);
+    } else if (style === 'pumpkin') {
+        ctx.fillStyle = 'rgba(140,60,0,0.45)';
+        for (const x of [0, 14, 30, 46, 60]) ctx.fillRect(x, 0, 4, 64);
+        if (tile.face) {
+            ctx.fillStyle = '#FFF3A0';
+            for (const [x, y, w, h] of [[12, 20, 12, 10], [16, 16, 6, 6], [40, 20, 12, 10], [42, 16, 6, 6], [12, 40, 40, 6], [16, 46, 8, 4], [30, 46, 8, 4], [44, 40, 8, 10]]) ctx.fillRect(x, y, w, h);
+        }
+    } else if (style === 'roof') {
+        for (let y = 0; y < 64; y += 16) {
+            for (let x = (y / 16) % 2 ? -8 : 0; x < 64; x += 16) {
+                ctx.fillStyle = `rgba(${Math.random() > 0.5 ? '0,0,0' : '255,180,140'},0.12)`;
+                ctx.fillRect(x, y, 16, 16);
+                ctx.fillStyle = 'rgba(60,10,5,0.5)';
+                ctx.fillRect(x, y + 13, 16, 3); ctx.fillRect(x, y, 2, 16);
+            }
+        }
+    } else if (style === 'lamp') {
+        ctx.fillStyle = '#6E5030';
+        for (const [x, y, w, h] of [[0, 0, 64, 6], [0, 58, 64, 6], [0, 0, 6, 64], [58, 0, 6, 64], [30, 0, 4, 64], [0, 30, 64, 4]]) ctx.fillRect(x, y, w, h);
     } else if (style === 'brick') {
         ctx.fillStyle = 'rgba(0,0,0,0.2)';
         for (const y of [15, 31, 47]) ctx.fillRect(0, y, 64, 2);
@@ -128,6 +248,7 @@ function drawTile(ctx, tile) {
             ctx.fillStyle = 'rgba(255,255,255,0.2)';
             ctx.fillRect(x, y, w, 3);
         });
+        if (tile.moss) speckle(ctx, 46, ['#4C8A3C', '#66A850', '#3B6F30'], 4, 12);
     } else if (style === 'marble') {
         ctx.strokeStyle = 'rgba(120,120,140,0.45)';
         ctx.lineWidth = 2;
@@ -191,6 +312,25 @@ function lampsIgnoreShadow(material) {
     return material;
 }
 
+// Lets the surface of the water move gently.
+const time = { value: 0 };
+export function animateLiquids(seconds) { time.value = seconds; }
+
+function waves(material) {
+    const before = material.onBeforeCompile;
+    material.onBeforeCompile = shader => {
+        before(shader);
+        shader.uniforms.time = time;
+        shader.vertexShader = 'uniform float time;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+            #include <begin_vertex>
+            if (normal.y > 0.5) {
+                vec3 at = (modelMatrix * vec4(position, 1.0)).xyz;
+                transformed.y += sin(at.x * 0.9 + time * 1.6) * 0.035 + cos(at.z * 0.7 + time * 1.2) * 0.035;
+            }`);
+    };
+    return material;
+}
+
 // Every block texture is painted into one image, so a whole chunk section
 // can be drawn with a single material.
 export function createBlockTextures() {
@@ -228,9 +368,12 @@ export function createBlockTextures() {
     const materials = {
         opaque: lampsIgnoreShadow(new THREE.MeshLambertMaterial({ map, vertexColors: true })),
         glass: lampsIgnoreShadow(new THREE.MeshLambertMaterial({
-            map, transparent: true, opacity: 0.6, side: THREE.DoubleSide
+            map, vertexColors: true, transparent: true, side: THREE.DoubleSide, alphaTest: 0.02
         })),
-        plant: lampsIgnoreShadow(new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: 0.5 })),
+        liquid: waves(lampsIgnoreShadow(new THREE.MeshLambertMaterial({
+            map, vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false
+        }))),
+        cutout: lampsIgnoreShadow(new THREE.MeshLambertMaterial({ map, vertexColors: true, alphaTest: 0.5 })),
         glow: new THREE.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0xFFFFFF, emissiveIntensity: 0.8 })
     };
     for (const layer of LAYERS) if (!materials[layer]) throw new Error(`No material for layer ${layer}`);

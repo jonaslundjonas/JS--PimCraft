@@ -1,9 +1,10 @@
 import { ID, blockName, isKnownBlock } from './world/blocks.js';
-import { Terrain, chunkCoord } from './world/terrain.js';
+import { createTerrain, chunkCoord } from './world/terrain.js';
 import { PLAYER } from './config.js';
 
 // Version 2: the original single-file game. Version 3: adds health and noTrees.
-const VERSION = 3;
+// Version 4: adds generation, which says how the landscape is made.
+const VERSION = 4;
 
 export function createSave(world, player) {
     const mods = {};
@@ -14,6 +15,7 @@ export function createSave(world, player) {
     return {
         version: VERSION,
         seed: world.terrain.seed,
+        generation: world.terrain.generation,
         player: {
             position: { x: eye.x, y: eye.y, z: eye.z },
             rotation: { y: player.yawObject.rotation.y, x: player.pitchObject.rotation.x },
@@ -44,7 +46,9 @@ export function readSave(text) {
     if (data.version > VERSION) throw new Error('This world was saved by a newer PimCraft');
 
     const seed = { x: Math.floor(number(data.seed?.x, 0)), z: Math.floor(number(data.seed?.z, 0)) };
-    const terrain = new Terrain(seed);
+    // Saves from before there were lakes and caves keep their old landscape.
+    const generation = data.version >= 4 ? number(data.generation, 1) : 1;
+    const terrain = createTerrain(seed, generation);
     const edits = new Map();
     const noTrees = new Set(Array.isArray(data.noTrees) ? data.noTrees.map(String) : []);
     const legacy = !(data.version >= 3);
@@ -67,12 +71,12 @@ export function readSave(text) {
     const position = p?.position;
     const valid = position && [position.x, position.y, position.z].every(Number.isFinite);
     return {
-        seed, edits, noTrees,
+        seed, generation, edits, noTrees,
         player: valid ? {
             x: position.x, y: position.y - PLAYER.eyeHeight, z: position.z,
             yaw: number(p.rotation?.y, 0),
             pitch: number(p.rotation?.x, 0),
-            health: Math.max(1, Math.min(PLAYER.maxHealth, number(p.health, PLAYER.maxHealth)))
+            health: Math.max(1, Math.min(PLAYER.maxEnergy, number(p.health, PLAYER.maxHealth)))
         } : null
     };
 }

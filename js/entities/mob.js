@@ -136,6 +136,18 @@ export class Mob {
         this.jumpTimer -= dt;
         this.think(dt, player, time);
 
+        const liquid = this.world.liquidAt(this.pos.x, this.pos.y + 0.35, this.pos.z);
+        if (liquid) {
+            // Swims to the surface, and can hop out from there.
+            this.velocity.y += (3 - this.velocity.y) * Math.min(1, dt * 6) + GRAVITY * dt;
+            this.onGround = true;
+            this.lavaTimer -= dt;
+            if (liquid === 'lava' && this.lavaTimer <= 0) {
+                this.lavaTimer = 0.5;
+                this.mobs.hurt(this, 1);
+                if (this.health <= 0) return;
+            }
+        }
         this.velocity.y -= GRAVITY * dt;
         if (this.onGround) {
             const drag = Math.exp(-13 * dt);
@@ -146,7 +158,7 @@ export class Mob {
         const wasOnGround = this.onGround;
         const moved = moveBody(this.world, this.pos, this.velocity, this.half, this.height, dt);
         if (moved.wallX || moved.wallZ) this.blocked = true;
-        this.onGround = moved.ground;
+        this.onGround = moved.ground || liquid !== null;
         if (this.onGround && !wasOnGround && falling < -4) this.squash = Math.min(0.35, -falling * 0.03);
         this.animate(dt);
         if (this.onGround) this.standOn(this.world.blockUnder(this.pos), dt);
@@ -165,13 +177,8 @@ export class Mob {
     }
 
     standOn(block, dt) {
-        this.lavaTimer -= dt;
         if (!block) return;
         if (block.bouncy) { this.velocity.y = 12; this.onGround = false; }
-        if (block.burns && this.lavaTimer <= 0) {
-            this.lavaTimer = 0.5;
-            this.mobs.hurt(this, 1);
-        }
     }
 
     think() {}

@@ -3,17 +3,40 @@ import { AIR, BLOCKS } from './blocks.js';
 const EPS = 1e-4;
 const MAX_STEP = 0.4;       // never move further than this between checks
 
-// Bodies are boxes: pos is the middle of the feet, half is half the width.
-export function boxHitsWorld(world, x, y, z, half, height) {
+// Calls visit(box) for every solid box that a body overlaps, as world coordinates.
+function overlaps(world, x, y, z, half, height, visit) {
     const x1 = Math.floor(x + half), z1 = Math.floor(z + half), y1 = Math.floor(y + height);
     for (let bx = Math.floor(x - half); bx <= x1; bx++) {
         for (let bz = Math.floor(z - half); bz <= z1; bz++) {
             for (let by = Math.floor(y); by <= y1; by++) {
-                if (world.isSolid(bx, by, bz)) return true;
+                const id = world.get(bx, by, bz);
+                if (id === AIR) continue;
+                const block = BLOCKS[id];
+                if (!block.solid) continue;
+                if (!block.boxes) { visit(bx, by, bz, bx + 1, by + 1, bz + 1); continue; }
+                for (const b of block.boxes) {
+                    if (x + half > bx + b[0] && x - half < bx + b[3] && z + half > bz + b[2] && z - half < bz + b[5]
+                        && y + height > by + b[1] && y < by + b[4]) {
+                        visit(bx + b[0], by + b[1], bz + b[2], bx + b[3], by + b[4], bz + b[5]);
+                    }
+                }
             }
         }
     }
-    return false;
+}
+
+// Bodies are boxes: pos is the middle of the feet, half is half the width.
+export function boxHitsWorld(world, x, y, z, half, height) {
+    let hit = false;
+    overlaps(world, x, y, z, half, height, () => { hit = true; });
+    return hit;
+}
+
+// Would a body be in the way of this block?
+export function bodyInBlock(block, bx, by, bz, pos, half, height) {
+    if (!block.solid) return false;
+    return (block.boxes || [[0, 0, 0, 1, 1, 1]]).some(b => pos.x + half > bx + b[0] && pos.x - half < bx + b[3]
+        && pos.z + half > bz + b[2] && pos.z - half < bz + b[5] && pos.y + height > by + b[1] && pos.y < by + b[4] - EPS);
 }
 
 // True when a body stands on or leans against a block that passes the test.
@@ -31,7 +54,7 @@ export function touchesBlock(world, pos, half, height, test) {
 }
 
 // Moves a body and stops it at walls, floors and ceilings.
-// stepHeight > 0 lets a body on the ground walk up that many blocks.
+// stepHeight > 0 lets a body on the ground walk up that far, such as onto a stair.
 export function moveBody(world, pos, vel, half, height, dt, stepHeight = 0, grounded = false) {
     const result = { ground: false, ceiling: false, wallX: false, wallZ: false, stepped: 0 };
     const longest = Math.max(Math.abs(vel.x), Math.abs(vel.y), Math.abs(vel.z)) * dt;
@@ -43,16 +66,21 @@ export function moveBody(world, pos, vel, half, height, dt, stepHeight = 0, grou
         const v = vel[axis];
         if (v === 0 || result[flag]) return;
         pos[axis] += v * h;
-        if (!hits()) return;
-        if (stepHeight && (grounded || result.ground)) {
+        let hit = false, top = -Infinity, limit = v > 0 ? Infinity : -Infinity;
+        overlaps(world, pos.x, pos.y, pos.z, half, height, (x0, y0, z0, x1, y1, z1) => {
+            hit = true;
+            top = Math.max(top, y1);
+            limit = v > 0 ? Math.min(limit, axis === 'x' ? x0 : z0) : Math.max(limit, axis === 'x' ? x1 : z1);
+        });
+        if (!hit) return;
+        const rise = top - pos.y;
+        if (rise > 0 && rise <= stepHeight + 0.01 && (grounded || result.ground)) {
             const y = pos.y;
-            pos.y = Math.floor(y + EPS) + stepHeight;
-            if (!hits()) { result.stepped += pos.y - y; return; }
+            pos.y = top;
+            if (!hits()) { result.stepped += rise; return; }
             pos.y = y;
         }
-        pos[axis] = v > 0
-            ? Math.floor(pos[axis] + half) - half - EPS
-            : Math.floor(pos[axis] - half) + 1 + half + EPS;
+        pos[axis] = v > 0 ? limit - half - EPS : limit + half + EPS;
         result[flag] = true;
     };
 
@@ -60,15 +88,16 @@ export function moveBody(world, pos, vel, half, height, dt, stepHeight = 0, grou
         horizontal('x', 'wallX');
         horizontal('z', 'wallZ');
         if (vel.y !== 0) {
+            const down = vel.y < 0;
             pos.y += vel.y * h;
-            if (hits()) {
-                if (vel.y < 0) {
-                    pos.y = Math.floor(pos.y) + 1;
-                    result.ground = true;
-                } else {
-                    pos.y = Math.floor(pos.y + height) - height - EPS;
-                    result.ceiling = true;
-                }
+            let hit = false, limit = down ? -Infinity : Infinity;
+            overlaps(world, pos.x, pos.y, pos.z, half, height, (x0, y0, z0, x1, y1) => {
+                hit = true;
+                limit = down ? Math.max(limit, y1) : Math.min(limit, y0);
+            });
+            if (hit) {
+                pos.y = down ? limit : limit - height - EPS;
+                result[down ? 'ground' : 'ceiling'] = true;
                 vel.y = 0;
             }
         }

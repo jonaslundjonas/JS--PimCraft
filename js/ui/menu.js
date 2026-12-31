@@ -8,17 +8,23 @@ const TIPS = [
     'JELLY BLOCKS ARE VERY BOUNCY',
     'A ROCK WITH EYES IS NOT A ROCK',
     'JUMP WHEN THE KING LANDS',
+    'PRESS B TO SEE EVERY BLOCK',
+    'WATER TURNS LAVA INTO STONE',
+    'DIAMONDS HIDE DEEP DOWN IN THE CAVES',
+    'THE AXE FELLS A WHOLE TREE',
     'BOMBS DIG FAST, AND SOMETIMES YOUR OWN HOUSE'
 ];
 
 export class Menu {
-    constructor({ onPlay, onNew, onSave, onLoad, onMusic, onSound }) {
+    constructor({ onPlay, onNew, onSave, onLoad, onMusic, onSound, onMusicVolume, onSoundVolume }) {
         const fileInput = $('file-input');
         $('playBtn').addEventListener('click', onPlay);
         $('newBtn').addEventListener('click', onNew);
         $('saveBtn').addEventListener('click', onSave);
         $('musicBtn').addEventListener('click', onMusic);
         $('soundBtn').addEventListener('click', onSound);
+        $('musicVolume').addEventListener('input', e => onMusicVolume(e.target.value / 100));
+        $('soundVolume').addEventListener('input', e => onSoundVolume(e.target.value / 100));
         $('helpBtn').addEventListener('click', () => this.help(true));
         $('helpClose').addEventListener('click', () => this.help(false));
         $('loadBtn').addEventListener('click', () => fileInput.click());
@@ -30,7 +36,7 @@ export class Menu {
 
         // What a controller can choose. Loading is left out: browsers only
         // open a file picker for a mouse or keyboard.
-        this.items = ['playBtn', 'newBtn', 'saveBtn', 'musicBtn', 'soundBtn', 'helpBtn'].map($);
+        this.items = ['playBtn', 'newBtn', 'saveBtn', 'musicBtn', 'musicVolume', 'soundBtn', 'soundVolume', 'helpBtn'].map($);
         this.selected = 0;
         this.tip = Math.floor(Math.random() * TIPS.length);
         this.nextTip();
@@ -52,6 +58,14 @@ export class Menu {
         this.items.forEach((el, i) => el.classList.toggle('pad-selected', i === this.selected));
     }
 
+    // Left and right change a slider when one is selected.
+    sideways(step) {
+        const item = this.items[this.selected];
+        if (this.helpOpen || item.type !== 'range') { this.moveSelection(step); return; }
+        item.value = Number(item.value) + step * 10;
+        item.dispatchEvent(new Event('input'));
+    }
+
     chooseSelection(play) {
         if (this.helpOpen) this.help(false);
         else if (this.selected === 0) play();
@@ -63,7 +77,9 @@ export class Menu {
     // --- What it shows ---
     help(open) { $('blocker').classList.toggle('show-help', open); }
 
-    setAudio(music, sound) {
+    setAudio({ music, sound, musicVolume, soundVolume }) {
+        $('musicVolume').value = music ? musicVolume * 100 : 0;
+        $('soundVolume').value = sound ? soundVolume * 100 : 0;
         $('musicBtn').innerText = `Music: ${music ? 'ON' : 'OFF'}`;
         $('soundBtn').innerText = `Sound: ${sound ? 'ON' : 'OFF'}`;
     }

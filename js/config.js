@@ -1,7 +1,10 @@
 // All tuning values live here. Speeds are real blocks per second.
 export const CHUNK_SIZE = 16;
 export const RENDER_DISTANCE = 5;      // chunks in every direction
+export const DEEP_DISTANCE = 3;        // deep caves are only drawn this close, in chunks
+export const DEEP_Y = -16;             // below this counts as deep
 export const WORLD_BOTTOM = -50;       // lowest generated layer
+export const SEA_LEVEL = 0;             // lakes are filled up to here
 export const VOID_Y = -100;            // below this you have fallen out of the world
 export const CHUNK_BUDGET_MS = 5;      // max time per frame spent loading chunks
 
@@ -18,6 +21,7 @@ export const PLAYER = {
     jumpVelocity: 15,
     response: 10,                      // how fast you reach the wanted speed
     maxHealth: 100,
+    maxEnergy: 150,                    // food can lift you above full health
     hurtCooldown: 1,                   // seconds of safety after a hit
     voidDamage: 20,
     lavaDamage: 10,
@@ -47,6 +51,7 @@ export const POWERUPS = {
     max: 6,
     spawnEvery: 8,                     // seconds; twice as fast when health is low
     lowHealth: 40,
+    magnet: 3.2,                       // from here they fly towards you
     minDistance: 8,
     maxDistance: 32,
     dropChance: 0.35                   // when a creature is defeated

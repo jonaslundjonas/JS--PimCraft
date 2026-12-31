@@ -1,5 +1,5 @@
 import { CHUNK_SIZE, WORLD_BOTTOM } from '../config.js';
-import { AIR, BLOCKS, ID, LAYERS } from './blocks.js';
+import { AIR, BLOCKS, ID, LAYERS, liquidHeight } from './blocks.js';
 
 const S = CHUNK_SIZE;
 const P = S + 2;                        // the section plus one block around it
@@ -25,7 +25,7 @@ for (const face of FACES) {
 }
 
 // True for blocks that hide what is behind them and darken corners.
-const SOLID = BLOCKS.map(b => b !== null && b.layer !== 'glass' && b.layer !== 'plant');
+const FULL = BLOCKS.map(b => b !== null && b.full);
 
 const padded = new Uint8Array(P * P * P);
 
@@ -83,8 +83,71 @@ function plantFor(roll, meadow) {
     return null;
 }
 
+// One flat rectangle: corners given as in FACES, but anywhere inside the block.
+function addFace(o, face, tile, x, y, z, box, uv, shade, color) {
+    const v = o.pos.length / 3;
+    for (const p of face.c) {
+        const px = p[0] ? box[3] : box[0], py = p[1] ? box[4] : box[1], pz = p[2] ? box[5] : box[2];
+        o.pos.push(x + px, y + py, z + pz);
+        o.nor.push(face.n[0], face.n[1], face.n[2]);
+        // Without its own picture part, a box shows the part of the tile it covers.
+        let s, t;
+        if (uv) {
+            s = p[3] ? uv[2] : uv[0];
+            t = face.n[1] ? (p[4] ? uv[3] : uv[3] - 0.125) : (p[4] ? uv[3] : uv[1]);
+        } else if (face.n[1]) {
+            s = px; t = 1 - pz;
+        } else {
+            s = face.n[0] ? (face.n[0] > 0 ? 1 - pz : pz) : (face.n[2] > 0 ? px : 1 - px);
+            t = py;
+        }
+        o.uv.push(tile.u0 + (tile.u1 - tile.u0) * s, tile.v0 + (tile.v1 - tile.v0) * t);
+        o.col.push(color[0] * shade, color[1] * shade, color[2] * shade);
+    }
+    o.idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+}
+
+// Stairs, doors, windows, torches: everything that is not a whole cube.
+function addShape(o, block, textures, x, y, z, here, color) {
+    for (const box of block.boxes) {
+        for (let f = 0; f < 6; f++) {
+            const face = FACES[f];
+            const axis = face.n.findIndex(v => v !== 0);
+            const edge = face.n[axis] > 0 ? box[axis + 3] === 1 : box[axis] === 0;
+            if (edge) {
+                const next = padded[here + face.step];
+                if (FULL[next] || (next === block.id && block.kind === 'window')) continue;
+            }
+            const shade = face.n[1] < 0 ? 0.7 : face.n[1] > 0 ? 1 : 0.92;
+            addFace(o, face, textures.uv[block.faces[f]], x, y, z, box, block.faceUV, shade, color);
+        }
+    }
+}
+
+const WHITE = [1, 1, 1];
+
+function addLiquid(o, block, textures, x, y, z, here) {
+    const same = id => id !== AIR && BLOCKS[id].liquid === block.liquid;
+    const covered = same(padded[here + P * P]);
+    const height = covered ? 1 : liquidHeight(block);
+    const tile = textures.uv[block.faces[0]];
+    for (let f = 0; f < 6; f++) {
+        const face = FACES[f];
+        const id = padded[here + face.step];
+        let low = 0;
+        if (face.n[1] > 0) { if (covered) continue; }
+        else if (FULL[id]) continue;
+        else if (same(id)) {
+            if (face.n[1] < 0) continue;
+            low = same(padded[here + face.step + P * P]) ? 1 : liquidHeight(BLOCKS[id]);
+            if (low >= height) continue;        // only show the step down to a lower flow
+        }
+        addFace(o, face, tile, x, y, z, [0, low, 0, 1, height, 1], null, 1, WHITE);
+    }
+}
+
 // Builds one mesh per layer for a 16x16x16 section, with hidden faces left out.
-export function buildSection(world, chunk, sy, textures) {
+export function buildSection(world, chunk, sy, textures, deep) {
     const data = chunk.sections.get(sy);
     if (!data) return [];
     const y0 = sy * S;
@@ -103,13 +166,15 @@ export function buildSection(world, chunk, sy, textures) {
                 const block = BLOCKS[id];
                 const o = out[block.layer];
                 const here = at(x, y, z);
+                if (block.liquid) { addLiquid(o, block, textures, x, y, z, here); continue; }
+                if (block.boxes) { addShape(o, block, textures, x, y, z, here, WHITE); continue; }
                 let tinted = false;
 
                 for (let f = 0; f < 6; f++) {
                     const face = FACES[f];
                     const front = here + face.step;
                     const neighbour = padded[front];
-                    const visible = neighbour === AIR || (BLOCKS[neighbour].layer === 'glass' && block.layer !== 'glass');
+                    const visible = !FULL[neighbour] && !(block.layer === 'glass' && neighbour !== AIR && BLOCKS[neighbour].layer === 'glass' && !BLOCKS[neighbour].boxes);
                     if (!visible || y0 + y + face.n[1] < WORLD_BOTTOM) continue;
                     if (!tinted) {
                         tint(id, chunk.x0 + x, y0 + y, chunk.z0 + z, terrain, color);
@@ -120,8 +185,8 @@ export function buildSection(world, chunk, sy, textures) {
                     const v = o.pos.length / 3;
                     for (let k = 0; k < 4; k++) {
                         const p = face.c[k], [a, b] = face.around[k];
-                        const sideA = SOLID[padded[front + a]], sideB = SOLID[padded[front + b]];
-                        const open = sideA && sideB ? 0 : 3 - sideA - sideB - SOLID[padded[front + a + b]];
+                        const sideA = FULL[padded[front + a]], sideB = FULL[padded[front + b]];
+                        const open = sideA && sideB ? 0 : 3 - sideA - sideB - FULL[padded[front + a + b]];
                         shade[k] = SHADE[open];
                         o.pos.push(x + p[0], y + p[1], z + p[2]);
                         o.nor.push(face.n[0], face.n[1], face.n[2]);
@@ -138,7 +203,7 @@ export function buildSection(world, chunk, sy, textures) {
                     const random = salt => terrain.random(wx, wy, wz, salt);
                     const meadow = Math.sin(wx * 0.11 + 2) * Math.sin(wz * 0.09);
                     const name = plantFor(random(8), meadow);
-                    if (name) addPlant(out.plant, textures.uv[name], x, y + 1, z, random, color);
+                    if (name) addPlant(out.cutout, textures.uv[name], x, y + 1, z, random, color);
                 }
             }
         }
@@ -157,7 +222,7 @@ export function buildSection(world, chunk, sy, textures) {
         geometry.computeBoundingSphere();
         const mesh = new THREE.Mesh(geometry, textures.materials[layer]);
         mesh.position.set(chunk.x0, y0, chunk.z0);
-        mesh.castShadow = layer === 'opaque' || layer === 'glass';
+        mesh.castShadow = !deep && (layer === 'opaque' || layer === 'glass');
         mesh.receiveShadow = layer !== 'glow';
         mesh.matrixAutoUpdate = false;
         mesh.updateMatrix();

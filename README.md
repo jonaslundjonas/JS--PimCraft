@@ -22,9 +22,10 @@ The game is a web app hosted on GitHub Pages only. Everything it needs is in thi
 | `js/world/` | Blocks, textures, terrain, chunks, meshes, collision |
 | `js/entities/` | One file per creature. `mob.js` is the base, `spawner.js` decides what appears |
 | `lib/`, `fonts/`, `img/` | three.js, the font and the logo, kept in the repo |
-| `js/ui/` | Health and info panel, menu, toolbar |
+| `js/ui/` | Health and info panel, menu, hotbar, inventory |
 
 **New block:** add a tile and an entry in `js/world/blocks.js`.
+**Landscape:** `js/world/terrain.js`. Add a new generation instead of changing one, so old saves still fit.
 **New creature:** extend `Mob` in a new file, then add it to `KINDS` in `js/entities/spawner.js`.
 **New weapon:** add an entry in `js/weapons.js`.
 **New power-up:** add an entry in `js/powerups.js`.

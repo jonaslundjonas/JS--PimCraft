@@ -64,7 +64,7 @@ export class Mobs {
             const angle = Math.random() * Math.PI * 2;
             const x = Math.floor(player.pos.x + Math.cos(angle) * distance);
             const z = Math.floor(player.pos.z + Math.sin(angle) * distance);
-            if (!this.world.isLoaded(x, z)) continue;
+            if (!this.world.isLoaded(x, z) || !this.world.isDry(x, z)) continue;
             const mob = new type(this.world, x + 0.5, this.world.topOf(x, z), z + 0.5);
             // Big creatures need room: lift them clear of the blocks beside them.
             for (let i = 0; i < 8 && this.isStuck(mob); i++) mob.pos.y++;
@@ -137,11 +137,5 @@ export class Mobs {
             best = { mob, distance, point: inside ? origin.clone() : point.clone() };
         }
         return best;
-    }
-
-    overlapsBlock(x, y, z) {
-        return this.list.some(m => m.pos.x + m.half > x && m.pos.x - m.half < x + 1
-            && m.pos.z + m.half > z && m.pos.z - m.half < z + 1
-            && m.pos.y + m.height > y && m.pos.y < y + 1);
     }
 }

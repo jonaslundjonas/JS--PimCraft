@@ -33,6 +33,10 @@ const EFFECTS = {
     jump: (s, v) => s.tone('sine', 210, 340, 0.1, 0.12 * v),
     land: (s, v) => s.noise(0.08, 350, 0.3 * v),
     step: (s, v) => s.noise(0.045, 500 + Math.random() * 300, 0.1 * v),
+    door: (s, v) => { s.tone('square', 130, 95, 0.09, 0.12 * v); s.noise(0.12, 700, 0.35 * v, 300); s.noise(0.05, 1400, 0.3 * v, 1400, 0.12); },
+    splash: (s, v) => { s.noise(0.4, 2400, 0.4 * v, 500); s.tone('sine', 300, 120, 0.2, 0.15 * v); },
+    sizzle: (s, v) => s.noise(0.7, 5000, 0.25 * v, 2500),
+    chop: (s, v) => { for (let i = 0; i < 4; i++) { s.noise(0.08, 900 - i * 120, 0.45 * v, 400, i * 0.07); s.tone('square', 150 - i * 18, 70, 0.08, 0.14 * v, i * 0.07); } },
     bounce: (s, v) => s.tone('sine', 140, 560, 0.28, 0.35 * v),
     hurt: (s, v) => { s.tone('sawtooth', 240, 90, 0.22, 0.22 * v); s.noise(0.1, 800, 0.2 * v); },
     heal: (s, v) => [72, 76, 79].forEach((n, i) => s.tone('sine', NOTE(n), NOTE(n), 0.22, 0.2 * v, i * 0.07)),
@@ -47,6 +51,8 @@ export class Audio {
     constructor() {
         this.sound = true;
         this.music = true;
+        this.musicVolume = 0.5;         // 0..1
+        this.soundVolume = 0.6;
         this.context = null;
         this.nextChord = 0;
         this.nextBell = 0;
@@ -57,6 +63,9 @@ export class Audio {
             const saved = JSON.parse(localStorage.getItem(STORE)) || {};
             if (saved.sound === false) this.sound = false;
             if (saved.music === false) this.music = false;
+            for (const key of ['musicVolume', 'soundVolume']) {
+                if (saved[key] >= 0 && saved[key] <= 1) this[key] = saved[key];
+            }
         } catch { /* storage can be blocked: then both start on */ }
 
         // Browsers only allow sound after a click or a key press.
@@ -80,7 +89,7 @@ export class Audio {
         limiter.connect(c.destination);
 
         this.effects = c.createGain();
-        this.effects.gain.value = this.sound ? 0.6 : 0;
+        this.effects.gain.value = this.sound ? this.soundVolume : 0;
         this.effects.connect(limiter);
 
         this.musicOut = c.createGain();
@@ -110,24 +119,49 @@ export class Audio {
     // --- On and off ---
     toggleSound() {
         this.sound = !this.sound;
+        if (this.sound && this.soundVolume === 0) this.soundVolume = 0.6;
         this.start();
-        if (this.context) this.effects.gain.setTargetAtTime(this.sound ? 0.6 : 0, this.context.currentTime, 0.02);
+        this.fadeSound();
         this.store();
+    }
+
+    // Moving a slider away from zero also switches it on, and to zero switches it off.
+    setMusicVolume(volume) {
+        this.musicVolume = Math.max(0, Math.min(1, volume));
+        this.music = this.musicVolume > 0;
+        this.start();
+        this.fadeMusic(0.1);
+        this.store();
+    }
+
+    setSoundVolume(volume) {
+        this.soundVolume = Math.max(0, Math.min(1, volume));
+        this.sound = this.soundVolume > 0;
+        this.start();
+        this.fadeSound();
+        this.store();
+    }
+
+    fadeSound() {
+        if (this.context) this.effects.gain.setTargetAtTime(this.sound ? this.soundVolume : 0, this.context.currentTime, 0.02);
     }
 
     toggleMusic() {
         this.music = !this.music;
+        if (this.music && this.musicVolume === 0) this.musicVolume = 0.5;
         this.start();
         this.fadeMusic();
         this.store();
     }
 
-    fadeMusic() {
-        if (this.context) this.musicOut.gain.setTargetAtTime(this.music ? 0.5 : 0, this.context.currentTime, this.music ? 1.5 : 0.3);
+    fadeMusic(seconds = this.music ? 1.5 : 0.3) {
+        if (this.context) this.musicOut.gain.setTargetAtTime(this.music ? this.musicVolume : 0, this.context.currentTime, seconds);
     }
 
     store() {
-        try { localStorage.setItem(STORE, JSON.stringify({ sound: this.sound, music: this.music })); } catch { /* not saved */ }
+        try { localStorage.setItem(STORE, JSON.stringify({
+            sound: this.sound, music: this.music, soundVolume: this.soundVolume, musicVolume: this.musicVolume
+        })); } catch { /* not saved */ }
         this.onChange();
     }
 

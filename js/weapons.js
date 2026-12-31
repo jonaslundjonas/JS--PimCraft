@@ -1,17 +1,48 @@
 // To add a weapon: add one entry. kind decides what it does:
-//   tool   mines blocks and hits one creature
+//   tool   mines blocks and hits one creature; mines says how:
+//          one block, a tree, soft ground 3 wide, everything 3 wide, or liquid
 //   melee  hits one creature
 //   smash  hits every creature around the point of impact
 //   shoot  fires a carrot        throw  lobs a bomb
 // parts: [color, width, height, depth, x, y, z, rotation around z]
 export const WEAPONS = [
     {
-        label: 'Pickaxe', kind: 'tool', damage: 1, reach: 4, cooldown: 0.25, push: 10, up: 5,
+        label: 'Pickaxe', kind: 'tool', mines: 'one', damage: 1, reach: 4, cooldown: 0.25, push: 10, up: 5,
         parts: [
             [0x7A5236, 0.045, 0.6, 0.045, 0, 0, 0], [0x9AA2AE, 0.36, 0.08, 0.08, 0, 0.3, 0],
             [0xC4CCD6, 0.08, 0.07, 0.07, 0.2, 0.26, 0], [0xC4CCD6, 0.08, 0.07, 0.07, -0.2, 0.26, 0],
             [0xC4CCD6, 0.05, 0.07, 0.06, 0.24, 0.21, 0], [0xC4CCD6, 0.05, 0.07, 0.06, -0.24, 0.21, 0],
             [0x5B616C, 0.08, 0.1, 0.1, 0, 0.3, 0], [0x3D2A1C, 0.05, 0.12, 0.05, 0, -0.22, 0]
+        ]
+    },
+    {
+        label: 'Axe', kind: 'tool', mines: 'tree', damage: 2, reach: 4, cooldown: 0.3, push: 8, up: 4,
+        parts: [
+            [0x7A5236, 0.045, 0.62, 0.045, 0, 0, 0], [0xC4CCD6, 0.2, 0.2, 0.05, -0.1, 0.24, 0],
+            [0xF0F4F8, 0.04, 0.26, 0.04, -0.21, 0.24, 0], [0x5B616C, 0.08, 0.12, 0.08, 0, 0.26, 0]
+        ]
+    },
+    {
+        label: 'Shovel', kind: 'tool', mines: 'soft', damage: 1, reach: 4, cooldown: 0.35, push: 8, up: 4,
+        parts: [
+            [0x7A5236, 0.045, 0.6, 0.045, 0, -0.04, 0], [0xC4CCD6, 0.16, 0.2, 0.04, 0, 0.34, 0],
+            [0xF0F4F8, 0.1, 0.06, 0.035, 0, 0.46, 0], [0x3D2A1C, 0.14, 0.04, 0.05, 0, -0.34, 0]
+        ]
+    },
+    {
+        label: 'Mega Drill', kind: 'tool', mines: 'wide', damage: 2, reach: 4, cooldown: 0.55, push: 8, up: 4,
+        parts: [
+            [0xF2B90F, 0.16, 0.16, 0.34, 0, 0.08, 0.05], [0x5B616C, 0.18, 0.18, 0.06, 0, 0.08, -0.12],
+            [0xC4CCD6, 0.14, 0.14, 0.1, 0, 0.08, -0.2], [0xC4CCD6, 0.09, 0.09, 0.1, 0, 0.08, -0.29],
+            [0xF0F4F8, 0.04, 0.04, 0.1, 0, 0.08, -0.38], [0x26262E, 0.06, 0.18, 0.08, 0, -0.07, 0.12]
+        ]
+    },
+    {
+        label: 'Bucket', kind: 'tool', mines: 'liquid', damage: 1, reach: 4, cooldown: 0.25, push: 6, up: 3,
+        parts: [
+            [0xAEB6C2, 0.24, 0.24, 0.24, 0, 0.06, 0], [0xD8DCE2, 0.28, 0.05, 0.28, 0, 0.19, 0],
+            [0x2F7FE0, 0.2, 0.02, 0.2, 0, 0.21, 0], [0x5B616C, 0.02, 0.18, 0.02, 0.13, 0.28, 0],
+            [0x5B616C, 0.02, 0.18, 0.02, -0.13, 0.28, 0], [0x5B616C, 0.28, 0.02, 0.02, 0, 0.37, 0]
         ]
     },
     {

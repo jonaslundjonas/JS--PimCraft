@@ -17,7 +17,8 @@ export class Hud {
 
     setHealth(health) {
         $('hp-val').innerText = health;
-        $('health-bar').style.width = health + '%';
+        $('health-bar').style.width = Math.min(100, health) + '%';
+        $('health-bar').style.backgroundColor = health > 100 ? '#ffb52e' : '';     // bonus energy
     }
 
     // Only touches the page when the text really changed.

@@ -1,4 +1,5 @@
 import { PLAYER, GRAVITY, VOID_Y } from './config.js';
+import { AIR, BLOCKS } from './world/blocks.js';
 import { boxHitsWorld, moveBody, touchesBlock } from './world/physics.js';
 
 export class Player {
@@ -23,6 +24,8 @@ export class Player {
         this.onFlying = () => {};
         this.onMove = () => {};                 // ('jump' | 'land' | 'bounce' | 'step')
         this.walked = 0;
+        this.swimming = false;
+        this.againstWall = false;
     }
 
     get eye() {
@@ -89,7 +92,7 @@ export class Player {
     }
 
     heal(amount) {
-        this.health = Math.min(PLAYER.maxHealth, this.health + amount);
+        this.health = Math.min(PLAYER.maxEnergy, this.health + amount);
         this.onHealth('heal');
     }
 
@@ -97,6 +100,7 @@ export class Player {
 
     // --- Every frame ---
     update(dt, input) {
+        const v0 = this.velocity.y;
         this.hurtTimer = Math.max(0, this.hurtTimer - dt);
         for (const name in this.boosts) this.boosts[name] = Math.max(0, this.boosts[name] - dt);
         this.setLook(this.yawObject.rotation.y - input.lookX, this.pitchObject.rotation.x - input.lookY);
@@ -105,9 +109,17 @@ export class Player {
         let forward = input.forward, right = input.right;
         const len = Math.hypot(forward, right);
         if (len > 1) { forward /= len; right /= len; }     // a stick pushed halfway walks slowly
+        const liquid = this.world.liquidAt(this.pos.x, this.pos.y + 0.5, this.pos.z);
+        const swimming = liquid !== null && !this.flying;
+        if (swimming !== this.swimming) {
+            this.swimming = swimming;
+            if (swimming && v0 < -3) this.onMove('splash');
+        }
+        const rung = this.world.get(Math.floor(this.pos.x), Math.floor(this.pos.y + 0.4), Math.floor(this.pos.z));
+        const climbing = !this.flying && rung !== AIR && BLOCKS[rung].climb;
         const ground = this.onGround && !this.flying ? this.world.blockUnder(this.pos) : null;
         const base = this.flying ? PLAYER.flySpeed : input.sprint ? PLAYER.sprintSpeed : PLAYER.walkSpeed;
-        const speed = base * (this.boosts.speed > 0 ? PLAYER.speedBoost : 1);
+        const speed = base * (swimming ? (liquid === 'lava' ? 0.35 : 0.6) : 1) * (this.boosts.speed > 0 ? PLAYER.speedBoost : 1);
         const yaw = this.yawObject.rotation.y;
         const sin = Math.sin(yaw), cos = Math.cos(yaw);
         const wishX = (right * cos - forward * sin) * speed;
@@ -120,6 +132,14 @@ export class Player {
         if (this.flying) {
             const wishY = (Number(input.ascend) - Number(input.descend)) * PLAYER.flyVerticalSpeed;
             v.y += (wishY - v.y) * blend;
+        } else if (climbing) {
+            // Walk against a ladder or jump to go up; sprint key holds on; otherwise slide down.
+            const wish = input.jump || (len > 0.1 && forward > 0) ? 5 : input.sprint ? 0 : -3;
+            v.y += (wish - v.y) * Math.min(1, dt * 14);
+        } else if (swimming) {
+            const wish = input.jump || input.ascend ? 4.5 : input.descend ? -5 : -1.4;
+            v.y += (wish - v.y) * Math.min(1, dt * 5);
+            if (input.jump && this.againstWall) v.y = 8.5;      // climb out at the shore
         } else {
             if (input.jump && this.onGround) {
                 v.y = PLAYER.jumpVelocity;
@@ -128,12 +148,13 @@ export class Player {
             v.y -= GRAVITY * dt;
         }
 
-        const canStep = this.onGround && !this.flying && v.y <= 0;
+        const canStep = !this.flying && ((this.onGround && v.y <= 0) || swimming);
         const fallSpeed = -v.y;
         const wasOnGround = this.onGround;
         const { x: oldX, z: oldZ } = this.pos;
         const moved = moveBody(this.world, this.pos, v, PLAYER.radius, PLAYER.height, dt, canStep ? 1 : 0, canStep);
         this.onGround = moved.ground;
+        this.againstWall = moved.wallX || moved.wallZ;
         if (moved.ground && !this.flying && fallSpeed > 5 && this.world.blockUnder(this.pos)?.bouncy) {
             v.y = Math.min(24, Math.max(16, fallSpeed * 0.95));
             this.onGround = false;
@@ -159,12 +180,5 @@ export class Player {
     syncCamera() {
         this.yawObject.position.copy(this.eye);
         this.yawObject.position.y += this.stepOffset;
-    }
-
-    overlapsBlock(x, y, z) {
-        const r = PLAYER.radius;
-        return this.pos.x + r > x && this.pos.x - r < x + 1
-            && this.pos.z + r > z && this.pos.z - r < z + 1
-            && this.pos.y + PLAYER.height > y && this.pos.y < y + 1;
     }
 }

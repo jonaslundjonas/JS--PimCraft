@@ -1,4 +1,4 @@
-import { PLAYER, POWERUPS } from './config.js';
+import { POWERUPS } from './config.js';
 
 // To add a power-up: add one entry. weight is how often it appears.
 // parts: [color, width, height, depth, x, y, z]
@@ -87,7 +87,7 @@ export class PowerUps {
             const z = Math.floor(player.pos.z + Math.sin(angle) * distance);
             // On open ground only: not on tree tops or roofs, where you cannot see them.
             const y = this.world.terrain.height(x, z) + 1;
-            if (!this.world.isLoaded(x, z) || this.world.topOf(x, z) > y) continue;
+            if (!this.world.isLoaded(x, z) || this.world.topOf(x, z) > y || !this.world.isDry(x, z)) continue;
             this.add(this.randomName(player.health), x + 0.5, this.world.topOf(x, z) + 0.5, z + 0.5);
             return;
         }
@@ -106,14 +106,20 @@ export class PowerUps {
             item.life -= dt;
             mesh.rotation.y += dt * 2;
             mesh.position.y = item.y + Math.sin(this.time * 3 + mesh.position.x) * 0.1;
-            const dx = mesh.position.x - player.pos.x, dz = mesh.position.z - player.pos.z;
-            const dy = mesh.position.y - (player.pos.y + 0.9);
-            const flat = Math.hypot(dx, dz);
-            const useful = !kind.food || player.health < PLAYER.maxHealth;
-            if (flat < 1.2 && Math.abs(dy) < 1.5 && useful) {
+            // Close by, it flies to you, so you never have to aim for it.
+            const dx = player.pos.x - mesh.position.x, dz = player.pos.z - mesh.position.z;
+            const dy = player.pos.y + 0.9 - item.y;
+            const distance = Math.hypot(dx, dy, dz);
+            if (distance < 1.3) {
                 kind.use(player);
                 this.onPickup(kind);
-            } else if (item.life > 0 && flat < 60) {
+            } else if (item.life > 0 && distance < 70) {
+                if (distance < POWERUPS.magnet) {
+                    const pull = Math.min(1, dt * (5 + 16 / distance));
+                    mesh.position.x += dx * pull;
+                    mesh.position.z += dz * pull;
+                    item.y += dy * pull;
+                }
                 return true;
             }
             this.scene.remove(mesh);

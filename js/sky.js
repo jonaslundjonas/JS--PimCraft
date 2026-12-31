@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, DAY_SECONDS, RENDER_DISTANCE, SHADOW_RANGE, START_OF_DAY } from './config.js';
+import { CHUNK_SIZE, DAY_SECONDS, DEEP_DISTANCE, RENDER_DISTANCE, SHADOW_RANGE, START_OF_DAY } from './config.js';
 
 const color = hex => new THREE.Color(hex);
 const DAY =    { top: color(0x3E97E6), low: color(0xB5E2F7), sun: color(0xFFF2D6), ambient: color(0xDDEBFF), ground: color(0x8A8F72) };
@@ -84,6 +84,10 @@ export class Sky {
         });
         scene.add(this.sun, this.sun.target);
 
+        // A weak light you carry, so caves are never completely black.
+        this.headlamp = new THREE.PointLight(0xFFE2B8, 0, 15);
+        scene.add(this.headlamp);
+
         this.dome = new THREE.Mesh(
             new THREE.SphereGeometry(400, 32, 24),
             new THREE.ShaderMaterial({
@@ -159,12 +163,15 @@ export class Sky {
         const day = THREE.MathUtils.smoothstep(height, -0.18, 0.22);
         const sunset = Math.exp(-Math.pow((height - 0.03) / 0.2, 2));
         this.nightness = 1 - day;
+        const liquid = this.world.liquidAt(eye.x, eye.y, eye.z);
 
         // Darkness depends on how far below the surface you are.
-        const surface = this.world.terrain.height(Math.floor(eye.x), Math.floor(eye.z)) + 1;
+        const surface = this.world.terrain.surface(Math.floor(eye.x), Math.floor(eye.z)) + 1;
         const wanted = Math.max(0, Math.min(1, (surface - eye.y) / 16));
         this.darkness += (wanted - this.darkness) * (1 - Math.exp(-6 * dt));
-        const brightness = 1 - this.darkness * 0.96;
+        const brightness = 1 - this.darkness * 0.86;
+        this.headlamp.position.copy(eye);
+        this.headlamp.intensity = this.darkness * 1.1;
 
         this.blend('ambient', day, sunset, this.ambient.color);
         this.blend('ground', day, sunset, this.ambient.groundColor);
@@ -196,6 +203,20 @@ export class Sky {
 
         this.scene.fog.color.copy(this.low).lerp(BLACK, this.darkness).multiplyScalar(brightness);
         this.scene.background.copy(this.scene.fog.color);
+        // Under the surface you only see a short way.
+        const far = RENDER_DISTANCE * CHUNK_SIZE;
+        const dim = this.darkness * this.darkness;
+        this.scene.fog.near = liquid ? 0 : far * 0.45 - 26 * dim;
+        this.scene.fog.far = liquid === 'lava' ? 3 : liquid ? 22 : far - 4 - (far - 4 - DEEP_DISTANCE * CHUNK_SIZE) * dim;
+        if (liquid) {
+            this.scene.fog.color.setHex(liquid === 'lava' ? 0xE04A00 : 0x1B56A8).multiplyScalar(liquid === 'lava' ? 1 : 0.25 + 0.75 * day * brightness);
+            this.scene.background.copy(this.scene.fog.color);
+            this.dome.visible = false;
+        }
+        if (liquid !== this.liquid) {
+            this.liquid = liquid;
+            document.getElementById('liquid-overlay').className = liquid || '';
+        }
         this.moveClouds(eye, day, sunset, brightness);
         this.moveMotes(eye, day);
     }

@@ -16,6 +16,7 @@
 
     <div id="damage-overlay"></div>
     <div id="heal-overlay"></div>
+    <div id="liquid-overlay"></div>
 
     <div id="blocker">
         <div id="menu">
@@ -28,8 +29,14 @@
                 <button class="menu-btn" id="loadBtn">Load World</button>
             </div>
             <div class="menu-row">
-                <button class="menu-btn small" id="musicBtn">Music: ON</button>
-                <button class="menu-btn small" id="soundBtn">Sound: ON</button>
+                <div class="volume">
+                    <button class="menu-btn small" id="musicBtn">Music: ON</button>
+                    <input type="range" id="musicVolume" min="0" max="100" step="5" aria-label="Music volume">
+                </div>
+                <div class="volume">
+                    <button class="menu-btn small" id="soundBtn">Sound: ON</button>
+                    <input type="range" id="soundVolume" min="0" max="100" step="5" aria-label="Sound volume">
+                </div>
                 <button class="menu-btn small" id="helpBtn">Controls</button>
             </div>
             <p id="tip"></p>
@@ -44,13 +51,16 @@
                     <tr><th>MOUSE</th><td>Look</td></tr>
                     <tr><th>R</th><td>Jump</td></tr>
                     <tr><th>SHIFT</th><td>Sprint</td></tr>
-                    <tr><th>LEFT CLICK</th><td>Use weapon</td></tr>
-                    <tr><th>RIGHT CLICK</th><td>Place block</td></tr>
-                    <tr><th>X / Z</th><td>Change weapon</td></tr>
-                    <tr><th>WHEEL, 1-9</th><td>Change block</td></tr>
+                    <tr><th>LEFT CLICK</th><td>Use tool</td></tr>
+                    <tr><th>RIGHT CLICK</th><td>Place / open door</td></tr>
+                    <tr><th>B</th><td>All blocks</td></tr>
+                    <tr><th>MIDDLE CLICK</th><td>Copy block</td></tr>
+                    <tr><th>X / Z</th><td>Change tool</td></tr>
+                    <tr><th>WHEEL, 1-9</th><td>Hotbar slot</td></tr>
                     <tr><th>F</th><td>Fly on / off</td></tr>
                     <tr><th>E / Q</th><td>Fly up / down</td></tr>
                     <tr><th>M / N</th><td>Music / sound</td></tr>
+                    <tr><th>, / .</th><td>Music volume</td></tr>
                 </table>
                 <table id="pad-help">
                     <caption>CONTROLLER</caption>
@@ -58,10 +68,11 @@
                     <tr><th>RIGHT STICK</th><td>Look</td></tr>
                     <tr><th>A</th><td>Jump / fly up</td></tr>
                     <tr><th>L3</th><td>Sprint</td></tr>
-                    <tr><th>RT</th><td>Use weapon</td></tr>
-                    <tr><th>LT</th><td>Place block</td></tr>
-                    <tr><th>X</th><td>Change weapon</td></tr>
-                    <tr><th>LB / RB</th><td>Change block</td></tr>
+                    <tr><th>RT</th><td>Use tool</td></tr>
+                    <tr><th>LT</th><td>Place / open door</td></tr>
+                    <tr><th>BACK</th><td>All blocks</td></tr>
+                    <tr><th>X</th><td>Change tool</td></tr>
+                    <tr><th>LB / RB</th><td>Hotbar slot</td></tr>
                     <tr><th>Y</th><td>Fly on / off</td></tr>
                     <tr><th>B</th><td>Fly down</td></tr>
                     <tr><th>START</th><td>Play / pause</td></tr>
@@ -70,6 +81,15 @@
             <button class="menu-btn" id="helpClose">Back</button>
         </div>
         <div id="credits">created by Jonas - 2025</div>
+    </div>
+
+    <div id="inventory">
+        <div id="inventory-panel">
+            <h2>BLOCKS</h2>
+            <p id="inventory-name"></p>
+            <div id="inventory-list"></div>
+            <button class="menu-btn small" id="inventoryClose">Close</button>
+        </div>
     </div>
 
     <!-- Hidden file input for loading -->
@@ -85,7 +105,7 @@
         <div>FPS: <span id="fps">0</span></div>
         <div>Block: <span id="blockName">Grass</span></div>
         <div>Health: <span id="hp-val">100</span>%</div>
-        <div>Weapon: <span id="weaponName">Pickaxe</span></div>
+        <div>Tool: <span id="weaponName">Pickaxe</span></div>
         <div>Bunnies: <span id="bunny-count">0</span></div>
         <div>King in: <span id="king-count">10</span></div>
         <div>Flying: <span id="fly-status" style="color:yellow">OFF</span></div>

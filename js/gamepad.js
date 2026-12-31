@@ -1,7 +1,7 @@
 import { GAMEPAD } from './config.js';
 
 // Standard layout: Xbox names, with PlayStation in the same places.
-const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, START: 9, L3: 10, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const B = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, L3: 10, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
 function axis(value = 0) {
     const size = Math.abs(value);
@@ -11,9 +11,10 @@ function axis(value = 0) {
 
 // Reads the controller once per frame and feeds the same Input as the keyboard.
 export class GamepadReader {
-    constructor(input, menu) {
+    constructor(input, menu, inventory) {
         this.input = input;
         this.menu = menu;
+        this.inventory = inventory;
         this.held = [];
         this.sprint = false;
         this.onConnect = () => {};
@@ -38,10 +39,22 @@ export class GamepadReader {
         const { input, menu } = this;
 
         if (!input.enabled) {
-            if (pressed(B.LEFT) || pressed(B.UP)) menu.moveSelection(-1);
-            if (pressed(B.RIGHT) || pressed(B.DOWN)) menu.moveSelection(1);
-            if (pressed(B.START)) input.playWithPad();
-            else if (pressed(B.A)) menu.chooseSelection(() => input.playWithPad());
+            const { inventory } = this;
+            if (inventory.open) {
+                if (pressed(B.LEFT)) inventory.move(-1, 0);
+                if (pressed(B.RIGHT)) inventory.move(1, 0);
+                if (pressed(B.UP)) inventory.move(0, -1);
+                if (pressed(B.DOWN)) inventory.move(0, 1);
+                if (pressed(B.A)) inventory.take();
+                else if (pressed(B.B) || pressed(B.BACK) || pressed(B.START)) inventory.onClose();
+            } else {
+                if (pressed(B.UP)) menu.moveSelection(-1);
+                if (pressed(B.DOWN)) menu.moveSelection(1);
+                if (pressed(B.LEFT)) menu.sideways(-1);
+                if (pressed(B.RIGHT)) menu.sideways(1);
+                if (pressed(B.START)) input.playWithPad();
+                else if (pressed(B.A)) menu.chooseSelection(() => input.playWithPad());
+            }
             this.held = now;
             this.waitForRelease = true;     // the button that closed the menu must not also jump
             return;
@@ -70,8 +83,10 @@ export class GamepadReader {
         if (pressed(B.DOWN)) input.onWeapon(-1);
         if (pressed(B.RB) || pressed(B.RIGHT)) input.onScroll(1);
         if (pressed(B.LB) || pressed(B.LEFT)) input.onScroll(-1);
+        const inventory = pressed(B.BACK);
         this.held = now;
-        if (now[B.START]) input.stop();
+        if (inventory) input.onInventory();
+        else if (now[B.START]) input.stop();
     }
 
     rumble(strength, ms) {

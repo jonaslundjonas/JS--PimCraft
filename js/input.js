@@ -17,7 +17,10 @@ export class Input {
         this.onSelect = () => {};       // (index)
         this.onScroll = () => {};       // (+1 | -1)
         this.onWeapon = () => {};       // (+1 | -1)
-        this.onAudio = () => {};        // ('music' | 'sound')
+        this.onAudio = () => {};        // ('music' | 'sound' | 'louder' | 'softer')
+        this.onInventory = () => {};
+        this.onEscape = () => {};       // while not playing
+        this.onPick = () => {};         // copy the block you point at
         this.onPlaying = () => {};      // (playing)
 
         document.addEventListener('keydown', e => this.keyDown(e));
@@ -32,6 +35,7 @@ export class Input {
             if (!this.locked) { this.capture(); return; }
             if (e.button === 0) this.mouseUse = this.clickUse = true;
             if (e.button === 2) this.mousePlace = this.clickPlace = true;
+            if (e.button === 1) { e.preventDefault(); this.onPick(); }
         });
         document.addEventListener('mouseup', e => {
             if (e.button === 0) this.mouseUse = false;
@@ -60,8 +64,14 @@ export class Input {
         if (!e.repeat && !e.metaKey && !e.ctrlKey) {        // these work in the menu too
             if (e.code === 'KeyM') this.onAudio('music');
             if (e.code === 'KeyN') this.onAudio('sound');
+            if (e.code === 'Period') this.onAudio('louder');
+            if (e.code === 'Comma') this.onAudio('softer');
+            if (e.code === 'KeyB') { this.onInventory(); return; }
         }
-        if (!this.enabled) return;
+        if (!this.enabled) {
+            if (e.code === 'Escape') this.onEscape();
+            return;
+        }
         if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
         if (e.code === 'Escape' && this.padPlaying) this.stop();
         this.keys.add(e.code);
