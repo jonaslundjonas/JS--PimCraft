@@ -20,6 +20,7 @@ export class Input {
         this.onAudio = () => {};        // ('music' | 'sound' | 'track' | 'louder' | 'softer')
         this.onInventory = () => {};
         this.onEscape = () => {};       // while not playing
+        this.onInventoryKey = () => false;  // (event), true when the inventory used it
         this.onUndo = () => {};
         this.onPick = () => {};         // copy the block you point at
         this.onPlaying = () => {};      // (playing)
@@ -62,7 +63,9 @@ export class Input {
     get enabled() { return this.locked || this.padPlaying; }
 
     keyDown(e) {
+        if (e.repeat && !this.enabled && this.onInventoryKey(e)) { e.preventDefault(); return; }
         if (!e.repeat && !e.metaKey && !e.ctrlKey) {        // these work in the menu too
+            if (!this.enabled && e.code !== 'KeyB' && this.onInventoryKey(e)) { e.preventDefault(); return; }
             if (e.code === 'KeyM') this.onAudio('music');
             if (e.code === 'KeyN') this.onAudio('sound');
             if (e.code === 'KeyK') this.onAudio('track');

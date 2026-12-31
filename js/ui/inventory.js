@@ -1,89 +1,132 @@
-import { CATEGORIES, PLACEABLE, SHOWN } from '../world/blocks.js';
+import { PLACEABLE, TABS } from '../world/blocks.js';
 import { WEAPONS } from '../weapons.js';
 import { drawIcon, drawToolIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
 
-// The screen with every tool and block. A tool goes in your hand, a block in
-// the current hotbar slot.
+// The screen with every tool, animal and block, one tab for each kind.
+// A tool goes in your hand; anything else goes in the current hotbar slot.
 export class Inventory {
-    constructor(textures, { onTake, onTool, onClose }) {
+    constructor(textures, { onTake, onTool, onClose, onSlot, onMove, isBuild }) {
+        Object.assign(this, { onTake, onTool, onClose, onSlot, onMove, isBuild });
         this.open = false;
-        this.onTake = onTake;
-        this.onTool = onTool;
-        this.onClose = onClose;
-        this.items = [];
-        this.selected = 0;
-        this.addGroup('Tools and weapons', WEAPONS.map((tool, index) => ({ label: tool.label, help: tool.help, tool: index, icon: drawToolIcon(tool) })));
-        for (const c of SHOWN) {
-            this.addGroup(CATEGORIES[c], PLACEABLE.filter(b => b.category === c).map(block => ({ label: block.label, block, icon: drawIcon(block, textures) })));
+        this.tabs = [];
+        this.current = 0;
+
+        this.addTab('Tools', WEAPONS.map((tool, index) => ({ label: tool.label, help: tool.help, tool: index, icon: drawToolIcon(tool) })));
+        for (const { title, category } of TABS) {
+            this.addTab(title, PLACEABLE.filter(b => b.category === category)
+                .map(block => ({ label: block.label, block, icon: drawIcon(block, textures) })));
         }
         $('inventoryClose').addEventListener('click', () => this.onClose());
-        this.point(0);
+        this.showTab(0);
     }
 
-    addGroup(title, entries) {
-        const heading = document.createElement('h3');
-        heading.innerText = title;
+    addTab(title, items) {
+        const index = this.tabs.length;
+        const head = document.createElement('button');
+        head.className = 'inventory-tab';
+        head.append(copyIcon(items[0].icon), title);
+        head.addEventListener('click', () => this.showTab(index));
+        $('inventory-tabs').append(head);
+
         const grid = document.createElement('div');
         grid.className = 'inventory-grid';
-        for (const entry of entries) {
-            const button = entry.button = document.createElement('button');
+        items.forEach((item, i) => {
+            const button = item.button = document.createElement('button');
             button.className = 'inventory-item';
-            button.title = button.ariaLabel = entry.label;
-            button.append(entry.icon);
-            const index = this.items.length;
-            button.addEventListener('mouseenter', () => this.point(index));
-            button.addEventListener('focus', () => this.point(index));
-            button.addEventListener('click', () => this.take(index));
+            button.title = item.label;
+            const name = document.createElement('span');
+            name.innerText = item.label;
+            button.append(item.icon, name);
+            button.addEventListener('mouseenter', () => this.point(i));
+            button.addEventListener('click', () => { this.point(i); this.take(); });
             grid.append(button);
-            this.items.push(entry);
-        }
-        $('inventory-list').append(heading, grid);
+        });
+        $('inventory-list').append(grid);
+        this.tabs.push({ title, head, grid, items, selected: 0 });
     }
+
+    get tab() { return this.tabs[this.current]; }
+    get item() { return this.tab.items[this.tab.selected]; }
 
     show() {
         this.open = true;
-        $('inventory').style.display = 'flex';
+        document.body.classList.add('inventory-open');
+        this.point(this.tab.selected);
     }
 
     hide() {
         this.open = false;
-        $('inventory').style.display = 'none';
+        document.body.classList.remove('inventory-open');
         document.activeElement?.blur();
     }
 
-    point(index) {
-        this.items[this.selected].button.classList.remove('selected');
-        this.selected = index;
-        this.items[index].button.classList.add('selected');
-        const { label, help } = this.items[index];
-        $('inventory-name').innerText = help ? `${label}: ${help.toLowerCase()}` : label;
-    }
-
-    take(index = this.selected) {
-        const { block, tool } = this.items[index];
-        if (block) this.onTake(block); else this.onTool(tool);
-        this.onClose();
-    }
-
-    // For the controller: goes to the nearest item in that direction on the screen.
-    move(dx, dy) {
-        const middle = i => {
-            const r = this.items[i].button.getBoundingClientRect();
-            return [r.left + r.width / 2, r.top + r.height / 2];
-        };
-        const [x, y] = middle(this.selected);
-        let best = -1, bestCost = Infinity;
-        this.items.forEach((_, i) => {
-            const [ix, iy] = middle(i);
-            const ahead = (ix - x) * dx + (iy - y) * dy;
-            if (ahead < 5) return;
-            const cost = ahead + Math.abs((ix - x) * dy) * 3 + Math.abs((iy - y) * dx) * 3;
-            if (cost < bestCost) { bestCost = cost; best = i; }
+    // Each tab remembers what was selected in it.
+    showTab(index) {
+        this.current = (index + this.tabs.length) % this.tabs.length;
+        this.tabs.forEach((t, i) => {
+            t.head.classList.toggle('selected', i === this.current);
+            t.grid.classList.toggle('selected', i === this.current);
         });
-        if (best < 0) return;
-        this.point(best);
-        this.items[best].button.scrollIntoView({ block: 'nearest' });
+        this.point(this.tab.selected);
     }
+
+    nextTab(step) {
+        this.showTab(this.current + step);
+        this.onMove();
+    }
+
+    point(index) {
+        const { items } = this.tab;
+        this.item.button.classList.remove('selected');
+        this.tab.selected = Math.max(0, Math.min(items.length - 1, index));
+        const { button, label, help, block } = this.item;
+        button.classList.add('selected');
+        if (this.open) button.scrollIntoView({ block: 'nearest' });
+        const note = help ? help.toLowerCase() : block && block.animal && !this.isBuild() ? 'can be placed in Build mode' : '';
+        $('inventory-name').innerText = note ? `${label}: ${note}` : label;
+    }
+
+    // Left and right go through all items; up and down keep the column.
+    move(dx, dy) {
+        const { items, selected } = this.tab;
+        const row = i => items[i].button.offsetTop;
+        const columns = Math.max(1, items.filter((_, i) => row(i) === row(0)).length);
+        const next = selected + dx + dy * columns;
+        if (dx && (next < 0 || next >= items.length)) {
+            this.showTab(this.current + dx);                    // on past the end: the next tab
+            this.point(dx > 0 ? 0 : this.tab.items.length - 1);
+        } else if (dy > 0 && next >= items.length) {
+            if (row(selected) !== row(items.length - 1)) this.point(items.length - 1);
+        } else if (next >= 0) this.point(next);
+        this.onMove();
+    }
+
+    // stay: keep the inventory open and go to the next slot, to fill the hotbar quickly.
+    take(stay = false) {
+        const { block, tool } = this.item;
+        if (block) this.onTake(block); else this.onTool(tool);
+        if (!stay) this.onClose();
+        else if (block) this.onSlot(1);
+    }
+
+    // Keys while the inventory is open. Returns true when the key was used.
+    key(e) {
+        const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
+        if (arrows[e.code]) this.move(...arrows[e.code]);
+        else if (e.code === 'KeyQ') this.nextTab(-1);
+        else if (e.code === 'KeyE' || e.code === 'Tab') this.nextTab(e.shiftKey ? -1 : 1);
+        else if (e.code === 'Enter' || e.code === 'Space') this.take(e.shiftKey);
+        else return false;
+        return true;
+    }
+}
+
+function copyIcon(source) {
+    const canvas = document.createElement('canvas');
+    canvas.width = source.width;
+    canvas.height = source.height;
+    canvas.getContext('2d').drawImage(source, 0, 0);
+    return canvas;
 }

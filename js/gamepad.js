@@ -17,7 +17,9 @@ export class GamepadReader {
         this.inventory = inventory;
         this.held = [];
         this.sprint = false;
+        this.repeat = 0;                // time until a held direction counts again
         this.onConnect = () => {};
+        this.isFlying = () => false;
         window.addEventListener('gamepadconnected', () => this.onConnect());
         window.addEventListener('gamepaddisconnected', () => {
             this.held = [];
@@ -39,22 +41,7 @@ export class GamepadReader {
         const { input, menu } = this;
 
         if (!input.enabled) {
-            const { inventory } = this;
-            if (inventory.open) {
-                if (pressed(B.LEFT)) inventory.move(-1, 0);
-                if (pressed(B.RIGHT)) inventory.move(1, 0);
-                if (pressed(B.UP)) inventory.move(0, -1);
-                if (pressed(B.DOWN)) inventory.move(0, 1);
-                if (pressed(B.A)) inventory.take();
-                else if (pressed(B.B) || pressed(B.BACK) || pressed(B.START)) inventory.onClose();
-            } else {
-                if (pressed(B.UP)) menu.moveSelection(-1);
-                if (pressed(B.DOWN)) menu.moveSelection(1);
-                if (pressed(B.LEFT)) menu.sideways(-1);
-                if (pressed(B.RIGHT)) menu.sideways(1);
-                if (pressed(B.START)) input.playWithPad();
-                else if (pressed(B.A)) menu.chooseSelection(() => input.playWithPad());
-            }
+            this.menus(pad, now, pressed, dt);
             this.held = now;
             this.waitForRelease = true;     // the button that closed the menu must not also jump
             return;
@@ -84,10 +71,46 @@ export class GamepadReader {
         if (pressed(B.DOWN)) input.onWeapon(-1);
         if (pressed(B.RB) || pressed(B.RIGHT)) input.onScroll(1);
         if (pressed(B.LB) || pressed(B.LEFT)) input.onScroll(-1);
-        const inventory = pressed(B.BACK);
+        // B goes down while flying; on the ground it opens the inventory.
+        const inventory = pressed(B.BACK) || (pressed(B.B) && !this.isFlying());
         this.held = now;
         if (inventory) input.onInventory();
         else if (now[B.START]) input.stop();
+    }
+
+    // Menu and inventory. The stick and the D-pad both work, and holding a
+    // direction keeps moving.
+    menus(pad, now, pressed, dt) {
+        const { input, menu, inventory } = this;
+        const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
+        const strong = 0.55;
+        let dx = 0, dy = 0;
+        if (now[B.LEFT] || (x < -strong && Math.abs(x) > Math.abs(y))) dx = -1;
+        else if (now[B.RIGHT] || (x > strong && Math.abs(x) > Math.abs(y))) dx = 1;
+        else if (now[B.UP] || y < -strong) dy = -1;
+        else if (now[B.DOWN] || y > strong) dy = 1;
+        const way = `${dx},${dy}`;
+        this.repeat -= dt;
+        let go = false;
+        if (way !== this.way) { go = dx !== 0 || dy !== 0; this.repeat = 0.32; }
+        else if ((dx || dy) && this.repeat <= 0) { go = true; this.repeat = 0.09; }
+        this.way = way;
+
+        if (inventory.open) {
+            if (go) inventory.move(dx, dy);
+            if (pressed(B.LB)) inventory.nextTab(-1);
+            if (pressed(B.RB)) inventory.nextTab(1);
+            if (pressed(B.LT)) inventory.onSlot(-1);
+            if (pressed(B.RT)) inventory.onSlot(1);
+            if (pressed(B.X)) inventory.take(true);
+            if (pressed(B.A)) inventory.take();
+            else if (pressed(B.B) || pressed(B.BACK) || pressed(B.START)) inventory.onClose();
+            return;
+        }
+        if (go && dy) menu.moveSelection(dy);
+        if (go && dx) menu.sideways(dx);
+        if (pressed(B.START)) input.playWithPad();
+        else if (pressed(B.A)) menu.chooseSelection(() => input.playWithPad());
     }
 
     rumble(strength, ms) {

@@ -86,7 +86,10 @@ class Game {
                 this.weapons.select(index);
                 this.hud.showName(this.weapons.current.label, this.weapons.current.help);
             },
-            onClose: () => this.closeInventory()
+            onClose: () => this.closeInventory(),
+            onSlot: step => { this.toolbar.scroll(step); this.audio.play('select'); },
+            onMove: () => this.audio.play('select'),
+            isBuild: () => this.build
         });
         this.gamepad = new GamepadReader(this.input, this.menu, this.inventory);
         this.connect();
@@ -177,6 +180,8 @@ class Game {
             else menu.show();
             this.wantInventory = false;
         };
+        input.onInventoryKey = e => this.inventory.open && this.inventory.key(e);
+        gamepad.isFlying = () => player.flying;
         gamepad.onConnect = () => {
             menu.padConnected();
             hud.toast('CONTROLLER CONNECTED');
@@ -239,7 +244,8 @@ class Game {
         this.mobs.clear(true);
         this.powerups.clear();
         this.projectiles.clear();
-        if (this.build) this.player.fill(); else this.mobs.populate(this.player);
+        if (this.build) this.player.fill();
+        this.mobs.populate(this.player, this.build);
         this.updateHud();
     }
 

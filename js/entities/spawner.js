@@ -62,9 +62,10 @@ export class Mobs {
         this.hunted = 0;
     }
 
-    populate(player) {
+    // peaceful: only animals, for Build mode.
+    populate(player, peaceful = false) {
         for (const { type, rules } of KINDS) {
-            if (rules.after > 0) continue;
+            if (rules.after > 0 || peaceful) continue;
             for (let i = 0; i < rules.max; i++) this.spawn(type, player);
         }
         for (let i = 0; i < MOBS.wildAnimals; i++) this.spawnWild(player, 12);
@@ -166,13 +167,13 @@ export class Mobs {
         }
     }
 
-    // build: only peaceful creatures, and no wild animals either.
+    // build: no enemies. Wild animals and fish live in both modes.
     update(dt, player, time, build = false) {
         if (!build) this.spawnEnemies(dt, player);
         if (Math.random() < dt * 0.6) {
             const wild = this.wild, fish = wild.filter(m => m instanceof Fish).length;
             if (fish < MOBS.wildFish) this.spawnFish(player);
-            if (!build && wild.length - fish < MOBS.wildAnimals) this.spawnWild(player);
+            if (wild.length - fish < MOBS.wildAnimals) this.spawnWild(player);
         }
 
         for (const mob of [...this.list]) {

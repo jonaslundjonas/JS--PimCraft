@@ -49,7 +49,7 @@ export const MOBS = {
     golem:  { max: 1, after: 200, spawnPerSecond: 0.04, despawn: 80, health: 16, damage: 25 },
     king:   { health: 40, damage: 20, despawn: 150, bunniesNeeded: 10 },
 
-    // Friendly animals. Wild ones live in Adventure mode, fish in every lake.
+    // Friendly animals. Wild ones live in both modes, fish in every lake.
     animals: {
         cow: { health: 4 }, pig: { health: 3 }, sheep: { health: 3 }, llama: { health: 4 },
         chicken: { health: 1 }, rabbit: { health: 1 }, fish: { health: 1 }

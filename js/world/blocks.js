@@ -111,11 +111,12 @@ export const TILES = {
     plant_shroom: { plant: 'mushroom', color: '#E8413A' }
 };
 
-export const CATEGORIES = [
-    'Building', 'House', 'Nature', 'Light', 'Colors', 'Explosives', 'Animals', 'Water and lava', 'Fences and gates'
+// The tabs of the inventory, after Tools. category is the cat number used below.
+export const TABS = [
+    { title: 'Animals', category: 6 }, { title: 'Building', category: 0 }, { title: 'House', category: 1 },
+    { title: 'Fences', category: 8 }, { title: 'Water + lava', category: 7 }, { title: 'Light', category: 3 },
+    { title: 'TNT', category: 5 }, { title: 'Nature', category: 2 }, { title: 'Colors', category: 4 }
 ];
-// The order in the inventory.
-export const SHOWN = [7, 0, 1, 8, 6, 3, 5, 2, 4];
 
 // tiles: one name for all faces, or { top, side, bottom, front }.
 // Optional: light (lamp color), blast (size of the explosion), slippery, bouncy, burns, soft (a shovel digs it fast).

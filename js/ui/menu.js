@@ -8,7 +8,7 @@ const TIPS = [
     'JELLY BLOCKS ARE VERY BOUNCY',
     'A ROCK WITH EYES IS NOT A ROCK',
     'JUMP WHEN THE KING LANDS',
-    'PRESS B TO SEE EVERY TOOL AND BLOCK',
+    'PRESS B FOR TOOLS, ANIMALS AND BLOCKS',
     'BUILD MODE HAS NO ENEMIES, AND U TAKES BACK MISTAKES',
     'RIGHT CLICK TNT TO LIGHT IT, THEN RUN',
     'ONE TNT LIGHTS THE NEXT',
@@ -82,7 +82,10 @@ export class Menu {
         else this.items[this.selected].click();
     }
 
-    padConnected() { $('pad-help').classList.add('connected'); }
+    padConnected() {
+        $('pad-help').classList.add('connected');
+        document.body.classList.add('pad-connected');
+    }
 
     // --- What it shows ---
     help(open) { $('blocker').classList.toggle('show-help', open); }
