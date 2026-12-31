@@ -261,7 +261,9 @@ body {
 .menu-btn:focus-visible, .menu-btn.selected { outline: 4px solid #ffe066; outline-offset: 0; }
 .loading .menu-btn, .loading input[type=range] { opacity: 0.5; pointer-events: none; }
 /* Wide enough for the longest text, so nothing moves when a text changes. */
-#modeBtn, #seasonBtn { width: 364px; }
+#modeBtn { width: 230px; padding-inline: 10px; }
+#difficultyBtn { width: 270px; padding-inline: 10px; }
+#seasonBtn { width: 216px; padding-inline: 10px; }
 #newBtn, #saveBtn, #loadBtn { width: 238px; }
 #musicBtn, #soundBtn { width: 146px; }
 #trackBtn { width: 236px; }
@@ -328,6 +330,10 @@ input[type=range]:focus-visible, input[type=range].selected { outline: 4px solid
 .build .adventure { display: none; }
 #modeBtn { background: #2f6fb0; }
 #seasonBtn { background: #4a8f3c; }
+#difficultyBtn { background: #a8831c; }
+#difficultyBtn.easy { background: #2f9478; }
+#difficultyBtn.hard { background: #b03434; }
+.build #difficultyBtn { opacity: 0.45; }
 .spring #seasonBtn { background: #c0568a; }
 .autumn #seasonBtn { background: #b8601c; }
 .winter #seasonBtn { background: #5b8fb5; }

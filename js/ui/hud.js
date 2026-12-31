@@ -47,6 +47,8 @@ export class Hud {
         this.text('mode-name', build ? 'Build' : 'Adventure');
     }
 
+    setDifficulty(label) { this.text('difficulty-name', label); }
+
     setBoosts(boosts) {
         this.text('boosts', Object.entries(boosts).filter(([, s]) => s > 0)
             .map(([name, s]) => `${name.toUpperCase()} ${Math.ceil(s)}`).join('\n'));

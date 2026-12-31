@@ -36,6 +36,14 @@ export const BUILD_REACH = 12;          // the same in Build mode
 export const ACTION_DELAY = 0.25;
 export const MOUSE_SENSITIVITY = 0.002;
 
+// For Adventure. crowd: how many enemies and how often. wait: how soon the
+// worse ones appear. food: how often energy appears.
+export const DIFFICULTY = {
+    easy:   { label: 'Easy', help: 'FEWER ENEMIES, SOFT HITS, MORE FOOD', damage: 0.5, crowd: 0.5, wait: 2, health: 0.7, food: 1.6 },
+    normal: { label: 'Normal', help: 'A FAIR FIGHT', damage: 1, crowd: 1, wait: 1, health: 1, food: 1 },
+    hard:   { label: 'Hard', help: 'MANY STRONG ENEMIES, LITTLE FOOD', damage: 1.6, crowd: 1.7, wait: 0.4, health: 1.5, food: 0.6 }
+};
+
 export const MOBS = {
     climbJump: 8.6,                    // just enough to get up one block
     spawnMin: 28,
@@ -53,10 +61,12 @@ export const MOBS = {
     // Friendly animals. Wild ones live in both modes, fish in every lake.
     animals: {
         cow: { health: 4 }, pig: { health: 3 }, sheep: { health: 3 }, llama: { health: 4 },
-        chicken: { health: 1 }, rabbit: { health: 1 }, fish: { health: 1 }, frog: { health: 1 }
+        chicken: { health: 1 }, rabbit: { health: 1 }, fish: { health: 1 }, frog: { health: 1 },
+        turtle: { health: 3 }, panda: { health: 4 }, monkey: { health: 2 }
     },
     wildAnimals: 9,
     wildFish: 9,
+    wildTurtles: 3,
     animalDespawn: 80,
     maxPlaced: 80                      // animals you can put in one world
 };

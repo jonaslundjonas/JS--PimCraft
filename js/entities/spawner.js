@@ -1,4 +1,4 @@
-import { MOBS } from '../config.js';
+import { DIFFICULTY, MOBS } from '../config.js';
 import { boxHitsWorld } from '../world/physics.js';
 import { Bunny } from './bunny.js';
 import { HotDog } from './hotdog.js';
@@ -10,16 +10,18 @@ import { BunnyKing } from './bunnyking.js';
 import { EvilFrog } from './evilfrog.js';
 import { Chicken, Cow, Frog, Llama, Pig, Rabbit, Sheep } from './farm.js';
 import { Fish } from './fish.js';
+import { Turtle } from './turtle.js';
+import { Monkey, Panda } from './jungle.js';
 
 // Friendly animals. The names are used in saves and in the inventory.
-export const ANIMALS = { cow: Cow, pig: Pig, sheep: Sheep, chicken: Chicken, rabbit: Rabbit, llama: Llama, frog: Frog, fish: Fish };
+export const ANIMALS = { cow: Cow, pig: Pig, sheep: Sheep, chicken: Chicken, rabbit: Rabbit, llama: Llama, frog: Frog, fish: Fish, turtle: Turtle, panda: Panda, monkey: Monkey };
 const ANIMAL_NAME = new Map(Object.entries(ANIMALS).map(([name, type]) => [type, name]));
 // Who lives where; other places have a bit of everything.
 const HOMES = {
-    desert: ['llama', 'rabbit'], mesa: ['llama', 'rabbit'], tundra: ['rabbit', 'sheep'], taiga: ['rabbit', 'sheep', 'llama'],
-    jungle: ['chicken', 'pig', 'frog'], savanna: ['cow', 'llama', 'chicken'], swamp: ['frog', 'frog', 'pig', 'cow']
+    desert: ['llama', 'rabbit'], mesa: ['llama', 'rabbit'], tundra: ['rabbit', 'sheep'], taiga: ['rabbit', 'sheep', 'llama', 'panda'],
+    jungle: ['monkey', 'monkey', 'panda', 'panda', 'chicken', 'frog'], forest: ['panda', 'monkey', 'cow', 'pig', 'sheep', 'rabbit', 'frog'], savanna: ['cow', 'llama', 'chicken', 'monkey'], swamp: ['frog', 'frog', 'pig', 'cow']
 };
-const ANYWHERE = ['cow', 'pig', 'sheep', 'chicken', 'rabbit', 'frog'];
+const ANYWHERE = ['cow', 'pig', 'sheep', 'chicken', 'rabbit', 'frog', 'panda', 'monkey'];
 
 // To add an enemy: write its class and add one line here.
 const KINDS = [
@@ -33,12 +35,15 @@ const KINDS = [
 ];
 const DESPAWN = new Map([...KINDS.map(k => [k.type, k.rules.despawn]), [BunnyKing, MOBS.king.despawn]]);
 
+const PREY = [Bunny, HotDog];        // just as easy to catch in every difficulty
+
 export class Mobs {
     constructor(scene, world, projectiles) {
         this.scene = scene;
         this.world = world;
         this.projectiles = projectiles;
         this.list = [];
+        this.level = DIFFICULTY.normal;
         this.age = 0;                   // seconds since this game started
         this.hunted = 0;                // bunnies defeated since the last king
         this.onKill = () => {};         // (mob)
@@ -69,10 +74,13 @@ export class Mobs {
     populate(player, peaceful = false) {
         for (const { type, rules } of KINDS) {
             if (rules.after > 0 || peaceful) continue;
-            for (let i = 0; i < rules.max; i++) this.spawn(type, player);
+            for (let i = 0; i < this.most(type, rules); i++) this.spawn(type, player);
         }
         for (let i = 0; i < MOBS.wildAnimals; i++) this.spawnWild(player, 12);
     }
+
+    // How many of an enemy there can be at the same time.
+    most(type, rules) { return type === HotDog ? rules.max : Math.max(1, Math.round(rules.max * this.level.crowd)); }
 
     add(mob) {
         mob.mobs = this;
@@ -91,7 +99,10 @@ export class Mobs {
             const mob = new type(this.world, x + 0.5, this.world.topOf(x, z), z + 0.5);
             // Big creatures need room: lift them clear of the blocks beside them.
             for (let i = 0; i < 8 && this.isStuck(mob); i++) mob.pos.y++;
-            if (!this.isStuck(mob)) return this.add(mob);
+            if (!this.isStuck(mob)) {
+                if (!ANIMAL_NAME.has(type) && !PREY.includes(type)) mob.health = mob.maxHealth = Math.max(1, Math.round(mob.health * this.level.health));
+                return this.add(mob);
+            }
             mob.dispose();
         }
         return null;
@@ -104,7 +115,8 @@ export class Mobs {
         return this.spawn(ANIMALS[names[Math.floor(Math.random() * names.length)]], player, min);
     }
 
-    spawnFish(player) {
+    // Fish and turtles.
+    spawnInWater(type, player) {
         for (let attempt = 0; attempt < 12; attempt++) {
             const angle = Math.random() * Math.PI * 2, distance = 6 + Math.random() * 40;
             const x = Math.floor(player.pos.x + Math.cos(angle) * distance), z = Math.floor(player.pos.z + Math.sin(angle) * distance);
@@ -114,7 +126,7 @@ export class Mobs {
             if (!wet(top) || !wet(top - 1)) continue;
             let deep = 1;
             while (deep < 7 && wet(top - deep - 1)) deep++;
-            return this.add(new Fish(this.world, x + 0.5, top - Math.random() * (deep - 0.5) - 0.3, z + 0.5));
+            return this.add(new type(this.world, x + 0.5, top - Math.floor(Math.random() * deep) + 0.05, z + 0.5));
         }
         return null;
     }
@@ -122,7 +134,7 @@ export class Mobs {
     // An animal put down by the player. Returns null when there is no room.
     place(name, x, y, z) {
         const mob = new ANIMALS[name](this.world, x, y, z);
-        const wrong = name === 'fish' ? this.world.liquidAt(x, y + 0.2, z) !== 'water' : this.isStuck(mob);
+        const wrong = this.isStuck(mob) || (name === 'fish' && !mob.inWater);
         if (wrong) { mob.dispose(); return null; }
         mob.kept = true;
         return this.add(mob);
@@ -174,9 +186,11 @@ export class Mobs {
     update(dt, player, time, build = false) {
         if (!build) this.spawnEnemies(dt, player);
         if (Math.random() < dt * 0.6) {
-            const wild = this.wild, fish = wild.filter(m => m instanceof Fish).length;
-            if (fish < MOBS.wildFish) this.spawnFish(player);
-            if (wild.length - fish < MOBS.wildAnimals) this.spawnWild(player);
+            const wild = this.wild, count = type => wild.filter(m => m instanceof type).length;
+            const fish = count(Fish), turtles = count(Turtle);
+            if (fish < MOBS.wildFish) this.spawnInWater(Fish, player);
+            if (turtles < MOBS.wildTurtles) this.spawnInWater(Turtle, player);
+            if (wild.length - fish - turtles < MOBS.wildAnimals) this.spawnWild(player);
         }
 
         for (const mob of [...this.list]) {
@@ -198,8 +212,8 @@ export class Mobs {
     spawnEnemies(dt, player) {
         this.age += dt;
         for (const { type, rules } of KINDS) {
-            if (this.age < rules.after || Math.random() >= rules.spawnPerSecond * dt) continue;
-            if (this.count(type) < rules.max) this.spawn(type, player);
+            if (this.age < rules.after * this.level.wait || Math.random() >= rules.spawnPerSecond * this.level.crowd * dt) continue;
+            if (this.count(type) < this.most(type, rules)) this.spawn(type, player);
         }
         if (this.untilKing === 0 && !this.king && this.spawn(BunnyKing, player, 14, 22)) this.onKing();
     }

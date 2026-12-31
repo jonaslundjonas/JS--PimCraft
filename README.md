@@ -23,7 +23,7 @@ The game is a web app hosted on GitHub Pages only. Everything it needs is in thi
 | `js/audio.js`, `js/tracks.js` | Plays the effects (stereo, distance, echo) and the ambient music |
 | `js/save.js` | World files (reads the old version 2 files too) |
 | `js/world/` | Blocks, textures, terrain, chunks, meshes, collision |
-| `js/entities/` | Enemies one per file, friendly animals in `farm.js` and `fish.js`. `mob.js` is the base, `spawner.js` decides what appears |
+| `js/entities/` | Enemies one per file, friendly animals in `farm.js`, `jungle.js`, `fish.js` and `turtle.js` (`swimmer.js` moves the last two). `mob.js` is the base, `spawner.js` decides what appears |
 | `js/birds.js`, `js/weather.js` | Birds in the sky; snow, leaves and blossom |
 | `js/world/seasons.js` | What each season looks like |
 | `lib/`, `fonts/`, `img/` | three.js, the font and the logo, kept in the repo |

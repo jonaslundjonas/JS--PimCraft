@@ -36,7 +36,10 @@ Object.assign(POWERUP_KINDS, {
     stew: meal(20, 'STEW', [[0x8A5A34, 0.4, 0.18, 0.4, 0, 0.0, 0], [0x6B4426, 0.28, 0.06, 0.28, 0, -0.11, 0], [0xC9702E, 0.34, 0.03, 0.34, 0, 0.1, 0], [0xFF9A3A, 0.08, 0.06, 0.08, 0.07, 0.12, 0.05], [0x4FA34A, 0.06, 0.06, 0.06, -0.08, 0.12, -0.04]]),
     burger: meal(35, 'BURGER', [[0xD99A4E, 0.4, 0.13, 0.4, 0, 0.22, 0], [0x55A845, 0.44, 0.04, 0.44, 0, 0.13, 0], [0x6E3B26, 0.4, 0.09, 0.4, 0, 0.06, 0], [0xFFD23F, 0.42, 0.03, 0.42, 0, 0.115, 0], [0xD99A4E, 0.38, 0.08, 0.38, 0, -0.03, 0]]),
     froglegs: meal(15, 'FROG LEGS', [[0x8FBF4A, 0.12, 0.26, 0.12, -0.08, 0.12, 0], [0x8FBF4A, 0.12, 0.26, 0.12, 0.08, 0.12, 0], [0xF3E6CF, 0.07, 0.16, 0.07, -0.1, -0.06, 0], [0xF3E6CF, 0.07, 0.16, 0.07, 0.1, -0.06, 0], [0xA8D060, 0.26, 0.1, 0.14, 0, 0.26, 0]]),
-    fish: meal(20, 'FISH', [[0xE8935A, 0.36, 0.2, 0.12, -0.03, 0.08, 0], [0xF6C9A0, 0.3, 0.08, 0.13, -0.03, 0.02, 0], [0xE8935A, 0.1, 0.26, 0.06, 0.22, 0.08, 0], [0x111111, 0.04, 0.04, 0.13, -0.14, 0.11, 0]])
+    fish: meal(20, 'FISH', [[0xE8935A, 0.36, 0.2, 0.12, -0.03, 0.08, 0], [0xF6C9A0, 0.3, 0.08, 0.13, -0.03, 0.02, 0], [0xE8935A, 0.1, 0.26, 0.06, 0.22, 0.08, 0], [0x111111, 0.04, 0.04, 0.13, -0.14, 0.11, 0]]),
+    seaweed: meal(20, 'SEAWEED', [[0x2F8F4A, 0.08, 0.44, 0.05, -0.12, 0.08, 0], [0x46B05C, 0.08, 0.34, 0.05, 0, 0.04, 0.05], [0x2F8F4A, 0.08, 0.4, 0.05, 0.12, 0.06, -0.03], [0x46B05C, 0.12, 0.06, 0.05, -0.06, 0.2, 0], [0x1F6B38, 0.36, 0.07, 0.14, 0, -0.13, 0]]),
+    bamboo: meal(20, 'BAMBOO', [[0x7CC242, 0.1, 0.5, 0.1, -0.07, 0.08, 0], [0x5DA331, 0.12, 0.04, 0.12, -0.07, 0.18, 0], [0x5DA331, 0.12, 0.04, 0.12, -0.07, 0, 0], [0x7CC242, 0.1, 0.38, 0.1, 0.09, 0.02, 0.03], [0x5DA331, 0.12, 0.04, 0.12, 0.09, 0.08, 0.03], [0x3F8F2E, 0.2, 0.05, 0.08, 0.1, 0.3, 0]]),
+    banana: meal(20, 'BANANA', [[0xFFD93B, 0.12, 0.26, 0.12, 0.1, 0.04, 0], [0xFFD93B, 0.12, 0.18, 0.12, 0.04, 0.2, 0], [0xFFD93B, 0.12, 0.16, 0.12, 0.03, -0.12, 0], [0xFFD93B, 0.14, 0.1, 0.12, -0.07, -0.19, 0], [0x7A5A22, 0.06, 0.1, 0.06, 0, 0.32, 0], [0x7A5A22, 0.05, 0.06, 0.06, -0.15, -0.19, 0]])
 });
 const NAMES = Object.keys(POWERUP_KINDS);
 
@@ -47,6 +50,7 @@ export class PowerUps {
         this.list = [];
         this.timer = 0;
         this.time = 0;
+        this.plenty = 1;                // how often food appears, from the difficulty
         this.onPickup = () => {};       // (kind)
         this.models = {};
         for (const name of NAMES) {
@@ -108,7 +112,7 @@ export class PowerUps {
 
     update(dt, player, appear = true) {
         this.time += dt;
-        if (appear) this.timer -= dt * (player.health < POWERUPS.lowHealth ? 2 : 1);
+        if (appear) this.timer -= dt * (player.health < POWERUPS.lowHealth ? 2 : 1) * this.plenty;
         if (this.timer <= 0) {
             this.timer = POWERUPS.spawnEvery;
             if (this.list.length < POWERUPS.max) this.spawnNear(player);

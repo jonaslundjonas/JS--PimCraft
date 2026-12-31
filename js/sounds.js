@@ -223,6 +223,26 @@ export const SOUNDS = {
         .noise({ at: 0.12, seconds: 0.08, level: 0.7, type: 'low', from: 1400, to: 400 })
         .bubbles({ at: 0.05, seconds: 0.4, count: 12, level: 0.35, from: 400, to: 1300 }).finish()),
 
+    turtle: many(3, 0.4, () => new Sound(0.9)
+        .voice({ seconds: 0.5, level: 0.7, pitch: [rnd(150, 180), 210, 140], breath: 0.7, mouth: [[380, 900, 2200], [560, 1150, 2400], [400, 850, 2100]], shape: [0, 1, 0.7, 0] })
+        .bubbles({ at: 0.25, seconds: 0.5, count: 9, level: 0.4, from: 350, to: 1000 }).finish()),
+    panda: many(3, 0.45, () => {
+        // A soft bleat, then a bite of bamboo.
+        const f = rnd(230, 280);
+        const s = new Sound(1.1).voice({ seconds: 0.5, level: 1, pitch: [f, f * 1.18, f * 0.9], breath: 0.22, vibrato: 0.03, speed: 11, tremble: 0.4,
+            mouth: [[420, 1000, 2400], [650, 1250, 2500], [480, 1000, 2300]], shape: [0, 1, 0.7, 0] });
+        for (const at of [0.62, 0.82]) s.noise({ at, seconds: 0.07, level: 0.8, type: 'band', from: 2100, to: 900, grain: 0.09, curve: 1 });
+        return s.finish();
+    }),
+    monkey: many(4, 0.42, () => {
+        // Oo-oo-oo, faster and higher, and a loud aah.
+        const s = new Sound(1.25), f = rnd(330, 400), n = 3 + Math.floor(rnd(0, 2));
+        for (let i = 0; i < n; i++) s.voice({ at: i * 0.15, seconds: 0.12, level: 0.6 + i * 0.1, pitch: [f * (1 + i * 0.1), f * (1.25 + i * 0.12), f * (1 + i * 0.1)], breath: 0.14,
+            mouth: [[340, 800, 2300], [400, 900, 2400]], shape: [0, 1, 0.8, 0] });
+        return s.voice({ at: n * 0.15 + 0.02, seconds: 0.3, level: 1, pitch: [f * 1.7, f * 2.2, f * 1.5], breath: 0.2, rough: 0.05,
+            mouth: [[800, 1500, 2900], [980, 1700, 3100], [800, 1400, 2800]], shape: [0, 1, 0.8, 0] }).finish();
+    }),
+
     // --- Enemies ---
     hop: many(3, 0.12, () => impact(new Sound(0.15), MATERIALS.grass, { power: 0.35 }).finish()),
     squish: many(4, 0.4, () => new Sound(0.35)

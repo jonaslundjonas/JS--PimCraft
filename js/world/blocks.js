@@ -101,6 +101,9 @@ export const TILES = {
     egg_llama:   { animal: 'llama' },
     egg_fish:    { animal: 'fish' },
     egg_frog:    { animal: 'frog' },
+    egg_turtle:  { animal: 'turtle' },
+    egg_panda:   { animal: 'panda' },
+    egg_monkey:  { animal: 'monkey' },
     plant_dead:   { plant: 'dead' },
     plant_fern:   { plant: 'fern' },
     // Plants are only decoration: they grow on grass and are not blocks.
@@ -364,7 +367,7 @@ export function wallsOf(block, get, x, y, z) {
 }
 
 // Animals sit in the inventory like blocks, but come alive when placed.
-for (const animal of ['cow', 'pig', 'sheep', 'chicken', 'rabbit', 'llama', 'frog', 'fish']) {
+for (const animal of ['cow', 'pig', 'sheep', 'chicken', 'rabbit', 'llama', 'frog', 'fish', 'turtle', 'panda', 'monkey']) {
     add({ name: `egg_${animal}`, label: NICE(animal), cat: 6, kind: 'egg', animal, solid: false, layer: 'cutout', flatIcon: [`egg_${animal}`] });
 }
 

@@ -1,4 +1,4 @@
-import { ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, MOBS, PLAYER, POWERUPS, REACH, START_OF_DAY } from './config.js';
+import { DIFFICULTY, ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, MOBS, PLAYER, POWERUPS, REACH, START_OF_DAY } from './config.js';
 import { AIR, BLOCKS, shapeOf } from './world/blocks.js';
 import { BIOMES } from './world/terrain.js';
 import { SEASONS, SEASON_NAMES } from './world/seasons.js';
@@ -28,6 +28,8 @@ import { Hud } from './ui/hud.js';
 import { Menu } from './ui/menu.js';
 import { Toolbar } from './ui/toolbar.js';
 import { createSave, downloadSave, readSave } from './save.js';
+
+const IN_WATER = ['fish', 'turtle'];      // animals you can put straight into water
 
 class Game {
     constructor() {
@@ -71,7 +73,8 @@ class Game {
             onLoad: text => this.load(text),
             onMusic: () => this.audio.toggleMusic(),
             onSound: () => this.audio.toggleSound(),
-            onMode: () => this.setMode(!this.build),
+            onMode: () => this.switchMode(),
+            onDifficulty: () => this.nextDifficulty(),
             onSeason: () => this.setSeason(SEASON_NAMES[(SEASON_NAMES.indexOf(this.season) + 1) % SEASON_NAMES.length]),
             onMusicVolume: v => this.audio.setMusicVolume(v),
             onTrack: () => this.audio.nextTrack(),
@@ -110,6 +113,7 @@ class Game {
         this.lastFrame = performance.now();
         this.build = this.rememberedMode();
         this.setSeason(this.rememberedSeason());
+        this.setDifficulty(this.rememberedDifficulty());
         this.restart();
         requestAnimationFrame(() => this.frame());
     }
@@ -239,6 +243,11 @@ class Game {
         this.applyMode();
     }
 
+    switchMode() {
+        this.setMode(!this.build);
+        this.menu.message(this.build ? 'NO ENEMIES, JUST BUILD' : `ADVENTURE: ${DIFFICULTY[this.difficulty].help}`);
+    }
+
     rememberedMode() {
         try { return localStorage.getItem('pimcraft-mode') === 'build'; } catch { return false; }
     }
@@ -253,6 +262,32 @@ class Game {
         if (this.build) this.player.fill();
         this.mobs.populate(this.player, this.build);
         this.updateHud();
+    }
+
+    // --- Difficulty: only Adventure notices it. It can change in the middle of a game ---
+    setDifficulty(name) {
+        this.difficulty = name;
+        const level = DIFFICULTY[name];
+        try { localStorage.setItem('pimcraft-difficulty', name); } catch { /* not remembered */ }
+        this.mobs.level = level;
+        this.player.hardness = level.damage;
+        this.powerups.plenty = level.food;
+        this.menu.setDifficulty(name, level.label);
+        this.hud.setDifficulty(level.label);
+    }
+
+    nextDifficulty() {
+        if (this.build) { this.menu.message('DIFFICULTY IS FOR ADVENTURE'); return; }
+        const names = Object.keys(DIFFICULTY);
+        this.setDifficulty(names[(names.indexOf(this.difficulty) + 1) % names.length]);
+        this.menu.message(DIFFICULTY[this.difficulty].help);
+    }
+
+    rememberedDifficulty() {
+        try {
+            const name = localStorage.getItem('pimcraft-difficulty');
+            return Object.keys(DIFFICULTY).includes(name) ? name : 'normal';
+        } catch { return 'normal'; }
     }
 
     // --- Seasons ---
@@ -317,7 +352,7 @@ class Game {
 
     save() {
         downloadSave(createSave(this.world, this.player, {
-            build: this.build, season: this.season, animals: this.mobs.describePlaced()
+            build: this.build, season: this.season, difficulty: this.difficulty, animals: this.mobs.describePlaced()
         }));
         this.menu.message('WORLD SAVED', 'good');
     }
@@ -336,6 +371,7 @@ class Game {
         this.world.edits = data.edits;
         this.world.noTrees = data.noTrees;
         if (data.season) this.setSeason(data.season);
+        if (data.difficulty) this.setDifficulty(data.difficulty);
         this.restart(data.player, data.animals);
         this.menu.message('WORLD LOADED', 'good');
     }
@@ -591,7 +627,7 @@ class Game {
     placeBlock() {
         this.placeCooldown = ACTION_DELAY;
         const { animal } = this.toolbar.block;
-        const hit = this.world.raycast(this.player.eye, this.player.lookDirection, this.reach, animal === 'fish');
+        const hit = this.world.raycast(this.player.eye, this.player.lookDirection, this.reach, IN_WATER.includes(animal));
         if (!hit) return;
         if (animal) { this.placeAnimal(animal, hit); return; }
         if (BLOCKS[hit.id].kind === 'door' || BLOCKS[hit.id].kind === 'gate') {
@@ -613,9 +649,9 @@ class Game {
         this.placeCooldown = 0.4;
         if (!this.build) { this.hud.toast('ANIMALS CAN BE PLACED IN BUILD MODE'); return; }
         if (this.mobs.placed.length >= MOBS.maxPlaced) { this.hud.toast(`${MOBS.maxPlaced} ANIMALS IS THE MOST`); return; }
-        const inside = name === 'fish' && BLOCKS[hit.id].liquid === 'water';
+        const inside = IN_WATER.includes(name) && BLOCKS[hit.id].liquid === 'water';
         const [nx, ny, nz] = inside ? [0, 0, 0] : hit.normal;
-        const mob = this.mobs.place(name, hit.x + nx + 0.5, hit.y + ny + (inside ? 0.2 : 0.01), hit.z + nz + 0.5);
+        const mob = this.mobs.place(name, hit.x + nx + 0.5, hit.y + ny + (inside ? 0.05 : 0.01), hit.z + nz + 0.5);
         if (!mob) { this.hud.toast(name === 'fish' ? 'FISH NEED WATER' : 'NO ROOM HERE'); return; }
         this.audio.play(mob.voice, mob.pos);
     }

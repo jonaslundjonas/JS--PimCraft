@@ -13,6 +13,7 @@ export class Player {
         this.yawObject.add(this.pitchObject);
         scene.add(this.yawObject);
 
+        this.hardness = 1;              // how much everything hurts, from the difficulty
         this.health = PLAYER.maxHealth;
         this.flying = false;
         this.onGround = false;
@@ -81,7 +82,7 @@ export class Player {
         if (this.safe || this.hurtTimer > 0 || this.health <= 0) return;
         if (this.boosts.shield > 0 && !ignoreShield) return;
         this.hurtTimer = PLAYER.hurtCooldown;
-        this.health = Math.max(0, this.health - amount);
+        this.health = Math.max(0, this.health - Math.max(1, Math.round(amount * this.hardness)));
         if (from) {
             const dx = this.pos.x - from.x, dz = this.pos.z - from.z;
             const len = Math.hypot(dx, dz) || 1;

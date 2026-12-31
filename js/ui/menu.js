@@ -17,6 +17,9 @@ const TIPS = [
     'A SPRING NEVER RUNS DRY',
     'TWO WATER BLOCKS SIDE BY SIDE MAKE AN ENDLESS POOL',
     'PURPLE FROGS HAVE VERY LONG TONGUES',
+    'MONKEYS LIVE IN THE JUNGLE AND CLIMB THE TREES',
+    'A PANDA NEVER SKIPS LUNCH',
+    'TOO HARD? CHANGE THE DIFFICULTY ANY TIME',
     'WALK FAR: EVERY LAND LOOKS DIFFERENT',
     'WATER TURNS LAVA INTO STONE',
     'DIAMONDS HIDE DEEP DOWN IN THE CAVES',
@@ -25,10 +28,11 @@ const TIPS = [
 ];
 
 export class Menu {
-    constructor({ onPlay, onNew, onSave, onLoad, onMusic, onSound, onMusicVolume, onSoundVolume, onMode, onSeason, onTrack }) {
+    constructor({ onPlay, onNew, onSave, onLoad, onMusic, onSound, onMusicVolume, onSoundVolume, onMode, onDifficulty, onSeason, onTrack }) {
         const fileInput = $('file-input');
         $('playBtn').addEventListener('click', onPlay);
         $('modeBtn').addEventListener('click', onMode);
+        $('difficultyBtn').addEventListener('click', onDifficulty);
         $('seasonBtn').addEventListener('click', onSeason);
         $('trackBtn').addEventListener('click', onTrack);
         $('newBtn').addEventListener('click', onNew);
@@ -154,7 +158,12 @@ export class Menu {
         $('soundBtn').innerText = `Sound: ${sound ? 'ON' : 'OFF'}`;
     }
 
-    setMode(build) { $('modeBtn').innerText = build ? 'Mode: Build, no enemies' : 'Mode: Adventure'; }
+    setMode(build) { $('modeBtn').innerText = build ? 'Mode: Build' : 'Mode: Adventure'; }
+
+    setDifficulty(name, label) {
+        $('difficultyBtn').innerText = `Difficulty: ${label}`;
+        $('difficultyBtn').className = `menu-btn ${name}${$('difficultyBtn').classList.contains('selected') ? ' selected' : ''}`;
+    }
 
     setSeason(name, label) {
         $('seasonBtn').innerText = `Season: ${label}`;
