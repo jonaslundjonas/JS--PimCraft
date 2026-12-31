@@ -400,3 +400,132 @@ input[type=range]:focus-visible, input[type=range].selected { outline: 4px solid
 #inventory-keys .pad { display: none; }
 .pad-connected #inventory-keys .pad { display: inline; }
 .pad-connected #inventory-keys .keys { display: none; }
+
+/* --- Phones and tablets --- */
+.touch { position: fixed; inset: 0; touch-action: manipulation; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+canvas { display: block; }
+#touch, #touch-top, #touch-actions { display: none; }
+.touch.playing #touch { display: block; position: fixed; inset: 0; z-index: 3; touch-action: none; }
+.touch.playing #touch-top { display: flex; gap: 8px; position: fixed; z-index: 7; top: calc(8px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); }
+.touch.playing #touch-actions { display: block; position: fixed; z-index: 7; right: env(safe-area-inset-right); bottom: env(safe-area-inset-bottom); }
+
+.touch-btn {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    font-family: inherit;
+    font-size: 9px;
+    color: white;
+    background: rgba(26, 16, 36, 0.5);
+    border: 2px solid rgba(255, 255, 255, 0.55);
+    border-radius: 12px;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.touch-btn svg { width: 24px; height: 24px; fill: white; fill-rule: evenodd; pointer-events: none; }
+.touch-btn { text-shadow: 1px 1px 0 #000; }
+#touch-actions svg { width: 36px; height: 36px; }
+.touch-btn canvas { width: 68%; height: 68%; pointer-events: none; }
+.touch-btn.held { background: rgba(255, 224, 102, 0.5); border-color: #ffe066; }
+#touch-actions .touch-btn { position: absolute; border-radius: 50%; }
+#touch-jump { right: 14px; bottom: 14px; width: 66px; height: 66px; }
+#touch-use { right: 90px; bottom: 66px; width: 78px; height: 78px; }
+#touch-place { right: 14px; bottom: 98px; width: 66px; height: 66px; }
+#touch-actions #touch-down { display: none; right: 102px; bottom: 154px; width: 56px; height: 56px; }
+.flying #touch-actions #touch-down { display: flex; }
+.flying #touch-fly { color: #1a1024; background: #ffd23f; }
+#touch-undo { display: none; }
+.build #touch-undo { display: flex; }
+
+/* Waits in the corner, and jumps to your thumb. */
+#stick {
+    position: absolute;
+    left: calc(84px + env(safe-area-inset-left));
+    top: calc(100% - 92px - env(safe-area-inset-bottom));
+    width: 104px;
+    height: 104px;
+    margin: -54px 0 0 -54px;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    border-radius: 50%;
+    background: rgba(26, 16, 36, 0.25);
+    opacity: 0.6;
+    pointer-events: none;
+}
+#stick.held { opacity: 1; }
+#stick.sprint { border-color: #ffe066; }
+#stick-knob { position: absolute; left: 28px; top: 28px; width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); }
+
+.touch #ui { top: calc(36px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); padding: 6px 8px; font-size: 9px; }
+.touch #ui > div:not(.main) { display: none; }
+.touch.build #ui { display: none; }
+.touch #health-bar-container { left: calc(10px + env(safe-area-inset-left)); right: auto; top: calc(8px + env(safe-area-inset-top)); width: 150px; height: 18px; }
+.touch #boosts { top: calc(62px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); font-size: 9px; }
+.touch #boss { width: 26%; font-size: 9px; }
+.touch #toast { font-size: 13px; line-height: 1.5; }
+.touch #item-name { bottom: calc(66px + env(safe-area-inset-bottom)); font-size: 11px; }
+.touch #toolbar-container { bottom: calc(5px + env(safe-area-inset-bottom)); gap: 6px; padding: 4px; z-index: 6; max-width: none; }
+.touch.inventory-open #toolbar-container { z-index: 1000; }
+.touch #toolbar { gap: 3px; }
+.touch .slot { box-sizing: border-box; width: 38px; height: 38px; touch-action: none; }
+.touch .slot-number { display: none; }
+
+.touch #blocker { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); touch-action: pan-y; }
+.touch .menu-btn:hover { filter: none; }
+.touch .menu-btn.selected, .touch input[type=range].selected { outline: none; }
+#touch-help { display: none; }
+.touch #touch-help { display: table; }
+.touch #keys-help, .touch #pad-help:not(.connected) { display: none; }
+
+.touch #inventory-panel { max-height: calc(100% - 66px); margin-bottom: 54px; padding: 8px 10px; }
+.touch #inventory h2, .touch #inventory-keys { display: none; }
+.touch #inventory-tabs { flex-wrap: nowrap; justify-content: flex-start; flex: none; max-width: 100%; margin-top: 0; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+.touch .inventory-tab { flex: none; min-height: 40px; }
+.touch #inventory-name { margin: 6px 0; font-size: 10px; }
+.touch #inventory-list { min-height: 0; touch-action: pan-y; }
+.touch #inventoryClose { flex: none; margin: 6px 0 0; }
+
+/* A phone lying down */
+@media (max-height: 480px) {
+    .touch #logo { width: auto; height: min(68px, 18vh); animation: none; }
+    .touch #menu { padding: 2px 8px; }
+    .touch #menu-message { margin: 5px 0; font-size: 10px; }
+    .touch .menu-btn { margin: 3px; padding-block: 0; height: 36px; font-size: 11px; }
+    .touch .menu-btn.small { height: 32px; font-size: 9px; }
+    .touch .menu-btn.primary { height: 46px; font-size: 18px; }
+    .touch .menu-row { flex-wrap: nowrap; }
+    .touch #modeBtn { width: 196px; }
+    .touch #difficultyBtn { width: 230px; }
+    .touch #seasonBtn { width: 186px; }
+    .touch #newBtn, .touch #saveBtn, .touch #loadBtn { width: 204px; }
+    .touch #musicBtn, .touch #soundBtn, .touch #helpBtn { width: 122px; padding-inline: 4px; }
+    .touch #trackBtn { width: 206px; padding-inline: 4px; }
+    .touch input[type=range] { width: 108px; margin: 0; }
+    .touch #tip { height: 13px; margin: 4px 0 0; font-size: 9px; line-height: 13px; }
+    .touch #credits { margin-top: 5px; font-size: 8px; }
+    .touch #help { padding: 10px 16px; }
+    .touch #help h2 { display: none; }
+    .touch #help th, .touch #help td { padding: 3px 6px; font-size: 9px; }
+    .touch .menu-btn#inventoryClose { height: 28px; }
+}
+/* A phone standing up */
+@media (max-width: 600px) {
+    .touch .menu-row { width: 100%; }
+    .touch #menu { box-sizing: border-box; width: 100%; padding: 8px 10px; }
+    .touch #menu-message { font-size: 10px; }
+    .touch .menu-row .menu-btn { width: calc(100vw - 40px); max-width: 340px; height: 42px; padding-block: 0; }
+    .touch .menu-row .volume { width: calc(50% - 4px); max-width: 175px; }
+    .touch .menu-row .volume .menu-btn { width: calc(100% - 8px); margin-inline: 4px; }
+    .touch #tip { height: 51px; font-size: 10px; }
+    .touch #toolbar-container { gap: 4px; padding: 3px; }
+    .touch #toolbar { gap: 1px; }
+    .touch .slot { width: min(36px, 9.1vw); height: min(36px, 9.1vw); }
+    .touch.playing #touch-actions { bottom: calc(54px + env(safe-area-inset-bottom)); }
+    #stick { top: calc(100% - 150px - env(safe-area-inset-bottom)); }
+    .touch #boss { top: 90px; width: 60%; }
+    .touch #help { padding: 14px 8px; }
+}

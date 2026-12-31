@@ -18,6 +18,7 @@ The game is a web app hosted on GitHub Pages only. Everything it needs is in thi
 | `js/tnt.js`, `js/hook.js` | Lit TNT, the grappling hook |
 | `js/history.js` | Undo in Build mode |
 | `js/sky.js` | Day and night, sun, moon, clouds, fog, fireflies |
+| `js/touch.js` | Touch controls for phones and tablets |
 | `js/quality.js` | Lowers the picture quality by itself on slow computers |
 | `js/sounds.js`, `js/synth.js` | How every sound effect is made, and the tools for it |
 | `js/audio.js`, `js/tracks.js` | Plays the effects (stereo, distance, echo) and the ambient music |

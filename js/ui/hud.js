@@ -1,4 +1,4 @@
-import { drawToolIcon } from './icons.js';
+import { drawIcon, drawToolIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
 
@@ -38,6 +38,7 @@ export class Hud {
     setWeapon(tool) {
         this.text('weaponName', tool.label);
         $('tool-slot').replaceChildren(drawToolIcon(tool));
+        $('touch-use').replaceChildren(drawToolIcon(tool));
     }
 
     setLand(name) { this.text('land-name', name); }
@@ -84,11 +85,15 @@ export class Hud {
     }
 
     setFlying(flying) {
+        document.body.classList.toggle('flying', flying);
         $('fly-status').innerText = flying ? 'ON' : 'OFF';
         $('fly-status').style.color = flying ? '#00FF00' : 'yellow';
     }
 
-    setBlock(label) { $('blockName').innerText = label; }
+    setBlock(block, textures) {
+        $('blockName').innerText = block.label;
+        $('touch-place').replaceChildren(drawIcon(block, textures));
+    }
 
     flash(kind) {
         const overlay = $(kind === 'heal' ? 'heal-overlay' : 'damage-overlay');

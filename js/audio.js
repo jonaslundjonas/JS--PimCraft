@@ -51,7 +51,7 @@ export class Audio {
 
     start() {
         if (!this.context) this.build();
-        if (this.context && this.context.state === 'suspended' && !document.hidden) this.context.resume().catch(() => {});
+        if (this.context && this.context.state !== 'running' && !document.hidden) this.context.resume().catch(() => {});
     }
 
     build() {

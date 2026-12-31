@@ -31,13 +31,24 @@ export function createSave(world, player, { build = false, season = 'summer', di
     };
 }
 
-export function downloadSave(data) {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+// share: phones show their own sheet, with a choice of where to keep the file.
+export async function downloadSave(data, share = false) {
+    const name = `pimcraft-world-${Date.now()}.pimcraft`;
+    const text = JSON.stringify(data);
+    if (share) {
+        const files = [new File([text], name, { type: 'application/json' })];
+        if (navigator.canShare?.({ files })) {
+            try { await navigator.share({ files }); return true; }
+            catch (err) { if (err.name === 'AbortError') return false; }       // you closed it
+        }
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `pimcraft-world-${Date.now()}.pimcraft`;
+    a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return true;
 }
 
 function number(value, fallback) { return Number.isFinite(value) ? value : fallback; }

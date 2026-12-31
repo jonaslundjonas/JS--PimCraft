@@ -2,13 +2,17 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>PimCraft - Survival Mode</title>
     <meta name="description" content="Build, explore and hunt bunnies in PimCraft, a block game in your browser.">
     <meta name="theme-color" content="#4fb6e8">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="alternate icon" href="favicon.ico" sizes="48x48 32x32 16x16">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <style>html { background: #14102a; } body { visibility: hidden; }</style>
     <script src="lib/three.min.js"></script>
 </head>
@@ -51,7 +55,19 @@
         <div id="help">
             <h2>CONTROLS</h2>
             <div id="help-columns">
-                <table>
+                <table id="touch-help">
+                    <caption>TOUCH</caption>
+                    <tr><th>LEFT SIDE</th><td>Drag to move, pull far to sprint</td></tr>
+                    <tr><th>RIGHT SIDE</th><td>Drag to look</td></tr>
+                    <tr><th>TOOL BUTTON</th><td>Tap or hold to use it, drag to aim</td></tr>
+                    <tr><th>BLOCK BUTTON</th><td>Place, open, light TNT</td></tr>
+                    <tr><th>ARROW</th><td>Jump, swim or fly up</td></tr>
+                    <tr><th>FLY</th><td>Fly on / off</td></tr>
+                    <tr><th>GRID BUTTON</th><td>Tools, animals and blocks</td></tr>
+                    <tr><th>BLOCKS BELOW</th><td>Tap to choose one</td></tr>
+                    <tr><th>UNDO</th><td>In Build mode</td></tr>
+                </table>
+                <table id="keys-help">
                     <caption>KEYBOARD + MOUSE</caption>
                     <tr><th>W A S D</th><td>Move</td></tr>
                     <tr><th>MOUSE</th><td>Look</td></tr>
@@ -123,9 +139,24 @@
         <div>Land: <span id="land-name"></span></div>
         <div class="adventure">Health: <span id="hp-val">100</span>%</div>
         <div>Tool: <span id="weaponName">Pickaxe</span></div>
-        <div class="adventure">Bunnies: <span id="bunny-count">0</span></div>
-        <div class="adventure">King in: <span id="king-count">10</span></div>
+        <div class="adventure main">Bunnies: <span id="bunny-count">0</span></div>
+        <div class="adventure main">King in: <span id="king-count">10</span></div>
         <div>Flying: <span id="fly-status" style="color:yellow">OFF</span></div>
+    </div>
+
+    <!-- Only on phones and tablets -->
+    <div id="touch"><div id="stick"><div id="stick-knob"></div></div></div>
+    <div id="touch-top">
+        <button class="touch-btn" id="touch-undo">UNDO</button>
+        <button class="touch-btn" id="touch-fly">FLY</button>
+        <button class="touch-btn" id="touch-bag" aria-label="Inventory"><svg viewBox="0 0 8 8" aria-hidden="true"><path d="M0 0h2v2H0zM3 0h2v2H3zM6 0h2v2H6zM0 3h2v2H0zM3 3h2v2H3zM6 3h2v2H6zM0 6h2v2H0zM3 6h2v2H3zM6 6h2v2H6z"/></svg></button>
+        <button class="touch-btn" id="touch-pause" aria-label="Pause"><svg viewBox="0 0 8 8" aria-hidden="true"><path d="M1 1h2v6H1zM5 1h2v6H5z"/></svg></button>
+    </div>
+    <div id="touch-actions">
+        <button class="touch-btn" id="touch-use" aria-label="Use tool"></button>
+        <button class="touch-btn" id="touch-place" aria-label="Place block"></button>
+        <button class="touch-btn" id="touch-jump" aria-label="Jump or fly up"><svg viewBox="0 0 8 8" aria-hidden="true"><path d="M3 1h2v1h1v1h1v1h1v1H5v2H3V5H0V4h1V3h1V2h1z"/></svg></button>
+        <button class="touch-btn" id="touch-down" aria-label="Fly down"><svg viewBox="0 0 8 8" aria-hidden="true"><path d="M3 7h2V6h1V5h1V4h1V3H5V1H3v2H0v1h1v1h1v1h1z"/></svg></button>
     </div>
 
     <div id="boosts"></div>

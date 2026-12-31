@@ -10,12 +10,13 @@ export class Toolbar {
         this.textures = textures;
         this.onChange = onChange;
         this.index = 0;
+        this.onTap = i => this.select(i);
         this.names = this.restore();
         const root = document.getElementById('toolbar');
         this.slots = this.names.map((name, i) => {
             const slot = document.createElement('div');
             slot.className = 'slot';
-            slot.addEventListener('mousedown', () => this.select(i));
+            slot.addEventListener('pointerdown', () => this.onTap(i));
             root.appendChild(slot);
             return slot;
         });

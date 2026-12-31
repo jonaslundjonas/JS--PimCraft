@@ -1,6 +1,8 @@
 // All tuning values live here. Speeds are real blocks per second.
 export const CHUNK_SIZE = 16;
-export const RENDER_DISTANCE = 5;      // chunks in every direction
+// Phones and tablets: fingers instead of a mouse, and less power.
+export const PHONE = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+export const RENDER_DISTANCE = PHONE ? 4 : 5;      // chunks in every direction
 export const DEEP_DISTANCE = 3;        // deep caves are only drawn this close, in chunks
 export const DEEP_Y = -16;             // below this counts as deep
 export const WORLD_BOTTOM = -50;       // lowest generated layer

@@ -1,4 +1,4 @@
-import { DIFFICULTY, ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, MOBS, PLAYER, POWERUPS, REACH, START_OF_DAY } from './config.js';
+import { PHONE, DIFFICULTY, ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, MOBS, PLAYER, POWERUPS, REACH, START_OF_DAY } from './config.js';
 import { AIR, BLOCKS, shapeOf } from './world/blocks.js';
 import { BIOMES } from './world/terrain.js';
 import { SEASONS, SEASON_NAMES } from './world/seasons.js';
@@ -12,6 +12,7 @@ import { Audio } from './audio.js';
 import { World } from './world/world.js';
 import { Input } from './input.js';
 import { GamepadReader } from './gamepad.js';
+import { TouchControls, fillScreen } from './touch.js';
 import { Player } from './player.js';
 import { Mobs } from './entities/spawner.js';
 import { Particles } from './particles.js';
@@ -29,12 +30,14 @@ import { Menu } from './ui/menu.js';
 import { Toolbar } from './ui/toolbar.js';
 import { createSave, downloadSave, readSave } from './save.js';
 
+const KEPT = 'pimcraft-world';             // where a phone keeps the world you are in
+const VIEW = 75;                          // degrees up and down
 const IN_WATER = ['fish', 'turtle'];      // animals you can put straight into water
 
 class Game {
     constructor() {
         this.scene = new THREE.Scene();
-        this.camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.05, 1000);
+        this.camera = new THREE.PerspectiveCamera(VIEW, innerWidth / innerHeight, 0.05, 1000);
         this.titleCamera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
         this.renderer = new THREE.WebGLRenderer({ antialias: false });
         this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -45,6 +48,8 @@ class Game {
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
         document.body.appendChild(this.renderer.domElement);
         window.addEventListener('resize', () => this.resize());
+        // Some phones only know their new size a moment after turning.
+        window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 350));
 
         const textures = createBlockTextures();
         this.world = new World(this.scene, textures);
@@ -64,10 +69,10 @@ class Game {
         this.hud = new Hud();
         this.audio = new Audio();
         this.weapons = new WeaponRack(this.camera, tool => this.hud.setWeapon(tool));
-        this.toolbar = new Toolbar(textures, block => this.hud.setBlock(block.label));
+        this.toolbar = new Toolbar(textures, block => this.hud.setBlock(block, textures));
         this.input = new Input();
         this.menu = new Menu({
-            onPlay: () => { this.menu.message('STARTING...'); this.input.capture(); },
+            onPlay: () => this.play(),
             onNew: () => this.newWorld(),
             onSave: () => this.save(),
             onLoad: text => this.load(text),
@@ -94,6 +99,7 @@ class Game {
             onMove: () => this.audio.play('select'),
             isBuild: () => this.build
         });
+        this.touch = new TouchControls(this.input);
         this.gamepad = new GamepadReader(this.input, this.menu, this.inventory);
         this.connect();
 
@@ -114,8 +120,32 @@ class Game {
         this.build = this.rememberedMode();
         this.setSeason(this.rememberedSeason());
         this.setDifficulty(this.rememberedDifficulty());
-        this.restart();
+        this.resize();
+        if (!this.continueWorld()) this.restart();
         requestAnimationFrame(() => this.frame());
+    }
+
+    play() {
+        if (!this.input.touch) {
+            this.menu.message('STARTING...');
+            this.input.capture();
+            return;
+        }
+        fillScreen();
+        this.input.playWithPad();
+        setTimeout(() => { if (innerHeight > innerWidth) this.hud.toast('TURN YOUR PHONE TO SEE MORE'); }, 1200);
+    }
+
+    // --- Phones close pages you are not looking at, so there the world is remembered ---
+    keepWorld() {
+        if (!PHONE) return;
+        try { localStorage.setItem(KEPT, JSON.stringify(this.describe())); } catch { /* too big, or not allowed */ }
+    }
+
+    continueWorld() {
+        let kept = null;
+        try { kept = PHONE && localStorage.getItem(KEPT); } catch { /* starts with a new one */ }
+        return !!kept && this.load(kept, 'WELCOME BACK');
     }
 
     connect() {
@@ -166,6 +196,11 @@ class Game {
             hud.showName(toolbar.block.label);
             audio.play('select');
         };
+        toolbar.onTap = i => { toolbar.select(i); nameBlock(); };
+        document.getElementById('tool-slot').addEventListener('pointerdown', () => {
+            this.inventory.showTab(0);
+            if (!this.inventory.open) this.toggleInventory();
+        });
         input.onSelect = i => { toolbar.select(i); nameBlock(); };
         input.onScroll = step => { toolbar.scroll(step); nameBlock(); };
         input.onWeapon = step => {
@@ -175,6 +210,8 @@ class Game {
         };
         input.onPlaying = playing => {
             audio.start();
+            document.body.classList.toggle('playing', playing);
+            if (!playing) this.keepWorld();
             if (playing) {
                 this.inventory.hide();
                 this.setTitle(false);
@@ -318,6 +355,7 @@ class Game {
         this.sky.clock = START_OF_DAY;
         this.restart(null, []);
         this.setTitle(true);
+        this.keepWorld();
         this.menu.message('A NEW WORLD IS READY', 'good');
     }
 
@@ -350,21 +388,24 @@ class Game {
         this.world.updateLamps(1, this.player.eye);
     }
 
-    save() {
-        downloadSave(createSave(this.world, this.player, {
+    describe() {
+        return createSave(this.world, this.player, {
             build: this.build, season: this.season, difficulty: this.difficulty, animals: this.mobs.describePlaced()
-        }));
-        this.menu.message('WORLD SAVED', 'good');
+        });
     }
 
-    load(text) {
+    async save() {
+        if (await downloadSave(this.describe(), this.input.touch)) this.menu.message('WORLD SAVED', 'good');
+    }
+
+    load(text, message = 'WORLD LOADED') {
         let data;
         try {
             data = readSave(text);
         } catch (err) {
             console.error(err);
             this.menu.message('COULD NOT LOAD THAT FILE', 'error');
-            return;
+            return false;
         }
         this.build = data.build;
         this.world.setSeed(data.seed, data.generation);
@@ -373,7 +414,8 @@ class Game {
         if (data.season) this.setSeason(data.season);
         if (data.difficulty) this.setDifficulty(data.difficulty);
         this.restart(data.player, data.animals);
-        this.menu.message('WORLD LOADED', 'good');
+        this.menu.message(message, 'good');
+        return true;
     }
 
     gameOver() {
@@ -806,7 +848,10 @@ class Game {
 
     resize() {
         for (const camera of [this.camera, this.titleCamera]) {
-            camera.aspect = innerWidth / innerHeight;
+            const wide = innerWidth / innerHeight;
+            camera.aspect = wide;
+            // Upright on a phone: look higher and lower, or you would only see a narrow strip.
+            if (camera === this.camera) camera.fov = Math.max(VIEW, Math.min(95, 2 * Math.atan(Math.tan(Math.PI / 6) / wide) * 180 / Math.PI));
             camera.updateProjectionMatrix();
         }
         this.renderer.setSize(innerWidth, innerHeight);

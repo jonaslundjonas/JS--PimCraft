@@ -8,9 +8,9 @@ const TIPS = [
     'JELLY BLOCKS ARE VERY BOUNCY',
     'A ROCK WITH EYES IS NOT A ROCK',
     'JUMP WHEN THE KING LANDS',
-    'PRESS B FOR TOOLS, ANIMALS AND BLOCKS',
-    'BUILD MODE HAS NO ENEMIES, AND U TAKES BACK MISTAKES',
-    'RIGHT CLICK TNT TO LIGHT IT, THEN RUN',
+    ['PRESS B FOR TOOLS, ANIMALS AND BLOCKS', 'TAP THE GRID FOR TOOLS, ANIMALS AND BLOCKS'],
+    ['BUILD MODE HAS NO ENEMIES, AND U TAKES BACK MISTAKES', 'BUILD MODE HAS NO ENEMIES, AND UNDO TAKES BACK MISTAKES'],
+    ['RIGHT CLICK TNT TO LIGHT IT, THEN RUN', 'TAP THE BLOCK BUTTON ON TNT TO LIGHT IT, THEN RUN'],
     'ONE TNT LIGHTS THE NEXT',
     'IN BUILD MODE YOU CAN START YOUR OWN FARM',
     'NO ANIMAL CAN JUMP OVER A FENCE',
@@ -43,7 +43,11 @@ export class Menu {
         $('soundVolume').addEventListener('input', e => onSoundVolume(e.target.value / 100));
         $('helpBtn').addEventListener('click', () => this.help(true));
         $('helpClose').addEventListener('click', () => this.help(false));
-        $('loadBtn').addEventListener('click', () => fileInput.click());
+        $('loadBtn').addEventListener('click', () => {
+            // Phones do not know .pimcraft files and would not let you choose one.
+            if (document.body.classList.contains('touch')) fileInput.removeAttribute('accept');
+            fileInput.click();
+        });
         fileInput.addEventListener('change', async () => {
             const file = fileInput.files[0];
             fileInput.value = '';
@@ -55,7 +59,7 @@ export class Menu {
         this.items = [...document.querySelectorAll('#menu button, #menu input')];
         this.selected = this.items[0];
         for (const item of this.items) {
-            item.addEventListener('pointermove', () => this.select(item));  // only when the mouse really moves
+            item.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') this.select(item); });  // only when the mouse really moves
             item.addEventListener('focus', () => this.select(item));        // Tab
         }
         this.tip = Math.floor(Math.random() * TIPS.length);
@@ -67,7 +71,8 @@ export class Menu {
 
     nextTip() {
         this.tip = (this.tip + 1) % TIPS.length;
-        $('tip').innerText = TIPS[this.tip];
+        const tip = TIPS[this.tip];         // some have other words for a phone
+        $('tip').innerText = Array.isArray(tip) ? tip[Number(document.body.classList.contains('touch'))] : tip;
     }
 
     // --- Choosing with the keyboard or a controller ---

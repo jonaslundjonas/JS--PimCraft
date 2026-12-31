@@ -1,14 +1,20 @@
-import { MOUSE_SENSITIVITY } from './config.js';
+import { MOUSE_SENSITIVITY, PHONE } from './config.js';
 
 const PAD_IDLE = { right: 0, forward: 0, sprint: false, jump: false, ascend: false, descend: false, use: false, place: false };
 
-// Keyboard, mouse and controller state. The rest of the game only reads from here.
+const FINGER_IDLE = { right: 0, forward: 0, sprint: false, up: false, down: false, use: false, place: false };
+
+// Keyboard, mouse, controller and touch state. The rest of the game only reads from here.
 export class Input {
     constructor() {
         this.locked = false;            // the mouse is captured
-        this.padPlaying = false;        // playing with a controller, no mouse needed
+        this.padPlaying = false;        // playing with a controller or fingers, no mouse needed
+        this.touch = PHONE;             // the last thing used was a finger
+        document.body.classList.toggle('touch', this.touch);
         this.keys = new Set();
         this.pad = { ...PAD_IDLE };
+        this.finger = { ...FINGER_IDLE };
+        this.onRelease = () => {};      // everything was let go
         this.mouseUse = false;
         this.mousePlace = false;
         this.lookX = 0;
@@ -27,6 +33,10 @@ export class Input {
         this.onPick = () => {};         // copy the block you point at
         this.onPlaying = () => {};      // (playing)
 
+        document.addEventListener('pointerdown', e => {
+            this.touch = e.pointerType !== 'mouse';
+            document.body.classList.toggle('touch', this.touch);
+        }, true);
         document.addEventListener('keydown', e => this.keyDown(e));
         document.addEventListener('keyup', e => this.keys.delete(e.code));
         document.addEventListener('mousemove', e => {
@@ -36,7 +46,7 @@ export class Input {
         });
         document.addEventListener('mousedown', e => {
             if (!this.enabled) return;
-            if (!this.locked) { this.capture(); return; }
+            if (!this.locked) { if (!this.touch) this.capture(); return; }
             if (e.button === 0) this.mouseUse = this.clickUse = true;
             if (e.button === 2) this.mousePlace = this.clickPlace = true;
             if (e.button === 1) { e.preventDefault(); this.onPick(); }
@@ -58,8 +68,10 @@ export class Input {
         });
         window.addEventListener('blur', () => {
             this.release();
-            if (this.padPlaying) this.stop();
+            if (this.padPlaying && !this.touch) this.stop();
         });
+        // A phone call, another app or another tab: the game waits.
+        document.addEventListener('visibilitychange', () => { if (document.hidden) this.stop(); });
     }
 
     get enabled() { return this.locked || this.padPlaying; }
@@ -98,6 +110,8 @@ export class Input {
         this.mouseUse = this.mousePlace = this.clickUse = this.clickPlace = false;
         this.lookX = this.lookY = 0;
         this.clearPad();
+        Object.assign(this.finger, FINGER_IDLE);
+        this.onRelease();
     }
 
     clearPad() { Object.assign(this.pad, PAD_IDLE); }
@@ -111,6 +125,7 @@ export class Input {
     // Browsers refuse a new capture for about a second after Esc, so it keeps
     // asking for a moment instead of ignoring the click.
     capture() {
+        if (!document.body.requestPointerLock) { this.playWithPad(); return; }     // phones have no mouse
         const turn = this.captureTurn = (this.captureTurn || 0) + 1;
         const until = performance.now() + 2500;
         const again = () => {
@@ -127,6 +142,7 @@ export class Input {
     }
 
     // Browsers do not let a controller capture the mouse, so it plays without.
+    // The same goes for fingers.
     playWithPad() {
         if (this.enabled) return;
         this.padPlaying = true;
@@ -141,14 +157,14 @@ export class Input {
     }
 
     // A quick click counts even if the button was released before this frame.
-    takeUse() { const v = this.mouseUse || this.clickUse || this.pad.use; this.clickUse = false; return v; }
-    takePlace() { const v = this.mousePlace || this.clickPlace || this.pad.place; this.clickPlace = false; return v; }
+    takeUse() { const v = this.mouseUse || this.clickUse || this.pad.use || this.finger.use; this.clickUse = false; return v; }
+    takePlace() { const v = this.mousePlace || this.clickPlace || this.pad.place || this.finger.place; this.clickPlace = false; return v; }
 
     any(...codes) { return codes.some(c => this.keys.has(c)); }
-    get forward() { return Number(this.any('KeyW', 'ArrowUp')) - Number(this.any('KeyS', 'ArrowDown')) + this.pad.forward; }
-    get right() { return Number(this.any('KeyD', 'ArrowRight')) - Number(this.any('KeyA', 'ArrowLeft')) + this.pad.right; }
-    get jump() { return this.any('KeyR') || this.pad.jump; }
-    get ascend() { return this.any('KeyE') || this.pad.ascend; }
-    get descend() { return this.any('KeyQ') || this.pad.descend; }
-    get sprint() { return this.any('ShiftLeft', 'ShiftRight') || this.pad.sprint; }
+    get forward() { return Number(this.any('KeyW', 'ArrowUp')) - Number(this.any('KeyS', 'ArrowDown')) + this.pad.forward + this.finger.forward; }
+    get right() { return Number(this.any('KeyD', 'ArrowRight')) - Number(this.any('KeyA', 'ArrowLeft')) + this.pad.right + this.finger.right; }
+    get jump() { return this.any('KeyR') || this.pad.jump || this.finger.up; }
+    get ascend() { return this.any('KeyE') || this.pad.ascend || this.finger.up; }
+    get descend() { return this.any('KeyQ') || this.pad.descend || this.finger.down; }
+    get sprint() { return this.any('ShiftLeft', 'ShiftRight') || this.pad.sprint || this.finger.sprint; }
 }

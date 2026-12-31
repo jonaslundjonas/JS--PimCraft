@@ -1,0 +1,25 @@
+{
+  "name": "PimCraft",
+  "short_name": "PimCraft",
+  "description": "Build, explore and hunt bunnies in PimCraft, a block game in your browser.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#14102a",
+  "theme_color": "#4fb6e8",
+  "icons": [
+    {
+      "src": "img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
