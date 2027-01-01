@@ -110,8 +110,8 @@ export class Quality {
         this.goodTime = this.average > FAST && this.hitches < FEW ? this.goodTime + seconds : 0;
         if (this.slowTime > PATIENCE) this.simpler();
         else if (this.goodTime > (this.level < this.top ? TRUST : this.retry) && this.level < LEVELS.length - 1) {
-            // Each new attempt waits longer, so it does not keep stuttering.
-            if (this.level >= this.top) { this.top = this.level + 1; this.retry *= 3; }
+            this.daring = this.level >= this.top;
+            if (this.daring) this.top = this.level + 1;
             this.before = null;
             this.set(this.level + 1);
         }
@@ -128,6 +128,9 @@ export class Quality {
             return;
         }
         if (this.level === 0) { this.slowTime = 0; return; }
+        // After an attempt that failed it waits longer, so it does not keep stuttering.
+        if (this.daring) this.retry *= 3;
+        this.daring = false;
         this.before = at30 ? { level: this.level, top: this.top } : null;
         this.top = this.level - 1;
         this.when = Date.now();
