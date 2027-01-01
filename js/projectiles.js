@@ -1,8 +1,9 @@
 import { PLAYER } from './config.js';
+import { BLOCKS } from './world/blocks.js';
 
 const KINDS = {
     carrot:   { color: 0xFF8C00, size: [0.1, 0.1, 0.45], gravity: 6, life: 3 },
-    arrow:    { color: 0x6B4A2E, size: [0.045, 0.045, 0.85], gravity: 5, life: 4,
+    arrow:    { color: 0x6B4A2E, size: [0.045, 0.045, 0.85], gravity: 2.5, life: 5,
         more: [[0xC4CCD6, [0.09, 0.09, 0.14], [0, 0, 0.46]], [0xF4F4F4, [0.16, 0.02, 0.16], [0, 0, -0.36]], [0xE8203A, [0.02, 0.16, 0.16], [0, 0, -0.36]]] },
     fireball: { color: 0xFF5A00, size: [0.3, 0.3, 0.3], gravity: 0, life: 4 },
     bomb:     { color: 0xD22B2B, size: [0.3, 0.3, 0.3], gravity: 18, life: 2 }
@@ -28,6 +29,7 @@ export class Projectiles {
         this.onFire = () => {};         // (kind, position)
         this.onHitMob = () => {};       // (shot, mob, point)
         this.onEnd = () => {};          // (shot, point, block or null)
+        this.onSizzle = () => {};       // (point), when water puts out a fireball
     }
 
     fire(kind, from, direction, speed, info) {
@@ -41,7 +43,7 @@ export class Projectiles {
         mesh.position.copy(from);
         const velocity = direction.clone().normalize().multiplyScalar(speed);
         this.scene.add(mesh);
-        this.list.push({ kind, mesh, velocity, life: KINDS[kind].life, ...info });
+        this.list.push({ kind, mesh, velocity, start: from.clone(), life: KINDS[kind].life, ...info });
         this.onFire(kind, from);
     }
 
@@ -69,6 +71,10 @@ export class Projectiles {
         const from = shot.mesh.position.clone();
         const distance = shot.velocity.length() * dt;
         const direction = shot.velocity.clone().normalize();
+        if (shot.kind === 'fireball') {
+            const water = this.waterAhead(from, direction, distance);
+            if (water) { this.onSizzle(water); return false; }
+        }
         const block = this.world.raycast(from, direction, distance);
         const reach = block ? block.distance : distance;
 
@@ -94,6 +100,12 @@ export class Projectiles {
             return false;
         }
         return true;
+    }
+
+    waterAhead(from, direction, distance) {
+        if (this.world.liquidAt(from.x, from.y, from.z) === 'water') return from;
+        const hit = this.world.raycast(from, direction, distance, true);
+        return hit && BLOCKS[hit.id].liquid === 'water' ? hit.point : null;
     }
 
     hitsPlayer(from, direction, reach, player) {

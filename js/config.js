@@ -62,9 +62,12 @@ export const MOBS = {
     golem:  { max: 1, after: 200, spawnPerSecond: 0.04, despawn: 80, health: 16, damage: 25 },
     king:   { health: 40, damage: 20, despawn: 150, bunniesNeeded: 10 },
 
-    // after: seconds before it hunts. sees, loses: blocks. An arrow takes 3, so it needs 30 hits.
+    // after: seconds before it hunts. sees, loses: blocks. 
+    // arrow: what a hit takes from far away and from close by, and the blocks between
+    // which that changes. On Normal: 45 hits from far, about 17 while it circles you, 12 up close.
     // fry: so close that it is nearly over; burn: further away in the flames; ball: a fireball.
-    dragon: { health: 90, after: 40, sees: 55, loses: 95, home: 150, reach: 20, close: 13, fry: 45, burn: 20, ball: 14 },
+    dragon: { health: 90, after: 40, sees: 55, loses: 95, home: 150, reach: 20, close: 13, fry: 45, burn: 20, ball: 14,
+        arrow: { weak: 2, strong: 8, near: 10, far: 60 } },
 
     // Friendly animals. Wild ones live in both modes, fish in every lake.
     animals: {

@@ -121,8 +121,8 @@ export const WEAPONS = [
         ]
     },
     {
-        label: 'Crossbow', kind: 'shoot', shot: 'arrow', damage: 3, speed: 62, cooldown: 0.8, push: 5, up: 2, pierces: true,
-        help: 'ARROWS FLY FAR. NOTHING ELSE HURTS THE DRAGON',
+        label: 'Crossbow', kind: 'shoot', shot: 'arrow', damage: 3, speed: 90, cooldown: 0.8, push: 5, up: 2, pierces: true,
+        help: 'THE CLOSER YOU ARE, THE MORE IT HURTS THE DRAGON',
         parts: [
             [0x6B4A2E, 0.08, 0.09, 0.62, 0, 0.06, 0.02], [0x5C4033, 0.07, 0.2, 0.09, 0, -0.07, 0.18],
             [0x8A5A34, 0.32, 0.05, 0.07, 0, 0.09, -0.24], [0x8A5A34, 0.16, 0.05, 0.07, 0.2, 0.09, -0.2],

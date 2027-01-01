@@ -35,6 +35,12 @@ export class Player {
         return new THREE.Vector3(this.pos.x, this.pos.y + PLAYER.eyeHeight, this.pos.z);
     }
 
+    // With your head below the surface.
+    get underwater() {
+        const { x, y, z } = this.eye;
+        return this.world.liquidAt(x, y, z) === 'water';
+    }
+
     get lookDirection() {
         return new THREE.Vector3(0, 0, -1).applyEuler(
             new THREE.Euler(this.pitchObject.rotation.x, this.yawObject.rotation.y, 0, 'YXZ'));

@@ -256,7 +256,8 @@ class Game {
             if (!kind.food) audio.play('boost');
         };
         projectiles.onFire = (kind, at) => audio.play({ arrow: 'crossbow', carrot: 'shoot', bomb: 'throw', fireball: 'fire' }[kind], at);
-        projectiles.onHitMob = (shot, mob, point) => this.strike(mob, shot.weapon, shot.velocity.clone().normalize(), point);
+        projectiles.onHitMob = (shot, mob, point) => this.strike(mob, shot.weapon, shot.velocity.clone().normalize(), point, point.distanceTo(shot.start));
+        projectiles.onSizzle = point => { audio.play('sizzle', point); this.particles.burst(point, 0xE8F4FF); };
         projectiles.onEnd = (shot, point, block) => {
             if (block && BLOCKS[block.id].blast) this.tnt.light(block.x, block.y, block.z);
             if (shot.kind === 'bomb') {
@@ -534,7 +535,8 @@ class Game {
 
     power(weapon) { return weapon.damage * (this.player.boosts.power > 0 ? 2 : 1); }
 
-    strike(mob, weapon, direction, point) {
+    // distance: how far an arrow or carrot has flown.
+    strike(mob, weapon, direction, point, distance = 0) {
         if (mob.armored && !weapon.pierces) {
             this.audio.play('clang', point);
             this.hud.toast('ONLY ARROWS HURT THE DRAGON');
@@ -542,7 +544,12 @@ class Game {
         }
         this.particles.burst(point, mob.particleColor);
         this.audio.play('hit', point);
-        this.mobs.hurt(mob, this.power(weapon), direction, weapon.push, weapon.up, weapon.pierces);
+        let damage = this.power(weapon);
+        if (mob.arrowDamage) {
+            damage *= mob.arrowDamage(distance) / weapon.damage;
+            if (distance < 20) this.hud.toast('CLOSE HIT!');
+        }
+        this.mobs.hurt(mob, damage, direction, weapon.push, weapon.up, weapon.pierces);
     }
 
     igniteFar(eye, look) {

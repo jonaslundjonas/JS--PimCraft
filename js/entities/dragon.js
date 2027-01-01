@@ -216,6 +216,12 @@ export class Dragon extends Mob {
                 null, 0.45 + Math.random() * 0.4, { size: 0.1 + Math.random() * 0.2, drag: 0.8, gravity: -3, flame: true });
         }
         if (this.burning < distance / FLAMES || this.aim.angleTo(to) > 0.2 || this.world.raycast(from, to, distance)) return;
+        // Water keeps the fire away from you.
+        if (player.underwater) {
+            this.hiss = (this.hiss || 0) - dt;
+            if (this.hiss <= 0) { this.hiss = 0.5; this.mobs.onSound('sizzle', player.eye); }
+            return;
+        }
         player.damage(distance < STATS.close ? STATS.fry : STATS.burn, this.pos);
     }
 
@@ -243,6 +249,13 @@ export class Dragon extends Mob {
             t.rotation.y = Math.sin(this.beat * 0.45 - i * 0.55) * 0.16 + this.bank * 0.1;
             t.rotation.x = Math.sin(this.beat * 0.5 - i * 0.4) * 0.06 + (i < 2 ? 0.05 : 0);
         });
+    }
+
+    // An arrow shot from close by goes in much deeper.
+    arrowDamage(distance) {
+        const { weak, strong, near, far } = STATS.arrow;
+        const close = 1 - Math.max(0, Math.min(1, (distance - near) / (far - near)));
+        return weak + (strong - weak) * close * close;
     }
 
     takeHit(damage) {
