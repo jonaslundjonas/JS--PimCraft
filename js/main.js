@@ -108,6 +108,7 @@ class Game {
             onSeason: () => this.setSeason(SEASON_NAMES[(SEASON_NAMES.indexOf(this.season) + 1) % SEASON_NAMES.length]),
             onMusicVolume: v => this.audio.setMusicVolume(v),
             onTrack: () => this.audio.nextTrack(),
+            onGuide: () => this.openGuide(),
             onSoundVolume: v => { this.audio.setSoundVolume(v); this.audio.play('select'); }
         });
         this.inventory = new Inventory(textures, {
@@ -191,6 +192,7 @@ class Game {
                 : `MUSIC ${audio.music ? Math.round(audio.musicVolume * 100) + '%' : 'OFF'}`);
         };
         input.onInventory = () => this.toggleInventory();
+        input.onGuide = () => this.openGuide();
         input.onEscape = () => {
             if (!this.inventory.open) return;
             this.inventory.hide();
@@ -521,6 +523,14 @@ class Game {
         this.menu.message('GAME OVER - TRY AGAIN?', 'error');
         this.menu.show();
         this.input.stop();
+    }
+
+    // A page of its own in a window next to the game, which waits meanwhile.
+    openGuide() {
+        if (this.input.enabled) this.input.stop();
+        const size = this.input.touch ? '' : `popup,width=${Math.min(1100, screen.availWidth - 80)},height=${Math.min(860, screen.availHeight - 80)}`;
+        const page = window.open('help.html', 'pimcraft-guide', size);
+        if (page) page.focus(); else this.menu.message('USE MOUSE OR KEYBOARD, AND ALLOW POP-UPS', 'error');
     }
 
     // --- Inventory: the game pauses while it is open ---

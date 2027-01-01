@@ -25,6 +25,7 @@ export class Input {
         this.onWeapon = () => {};       // (+1 | -1)
         this.onAudio = () => {};        // ('music' | 'sound' | 'track' | 'louder' | 'softer')
         this.onInventory = () => {};
+        this.onGuide = () => {};
         this.onEscape = () => {};       // while not playing
         this.onInventoryKey = () => false;  // (event), true when the inventory used it
         this.onMenuKey = () => false;       // (event), true when the menu used it
@@ -82,6 +83,7 @@ export class Input {
         if (menuKey && this.onMenuKey(e)) { e.preventDefault(); return; }
         if (!e.repeat && !e.metaKey && !e.ctrlKey) {        // these work in the menu too
             if (!this.enabled && e.code !== 'KeyB' && this.onInventoryKey(e)) { e.preventDefault(); return; }
+            if (e.code === 'KeyH') { this.onGuide(); return; }
             if (e.code === 'KeyM') this.onAudio('music');
             if (e.code === 'KeyN') this.onAudio('sound');
             if (e.code === 'KeyK') this.onAudio('track');

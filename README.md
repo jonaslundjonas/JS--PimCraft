@@ -23,6 +23,7 @@ The game is a web app hosted on GitHub Pages only. Everything it needs is in thi
 | `js/world/machines.js`, `js/world/rails.js` | Models of all machines; how rails join up |
 | `js/wagons.js`, `js/springs.js`, `js/elevator.js`, `js/turntable.js` | How the machines move |
 | `js/world/furniture.js` | Furniture: every model and what it does |
+| `help.html`, `js/guide.js`, `js/guidetext.js` | The guide: a page with every tool, creature and item. New things need a line in `guidetext.js` |
 | `js/fireworks.js` | Fireworks, and the dots that also make dragon fire |
 | `js/entities/bake.js` | Glues the boxes of a creature together, so it draws quickly |
 | `js/touch.js` | Touch controls for phones and tablets |

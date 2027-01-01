@@ -1,0 +1,65 @@
+@font-face {
+    font-family: 'Press Start 2P';
+    src: url('../fonts/press-start-2p.woff2') format('woff2');
+    font-display: swap;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 84px; background: #1a1024; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; color: #f4efff; font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+h1, h2, h3, #sections, caption, .facts, button { font-family: 'Press Start 2P', monospace; font-weight: normal; }
+
+header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: #2a1b3d; border-bottom: 4px solid #ffd23f; }
+header img { width: 150px; height: auto; }
+h1 { margin: 0; font-size: 14px; color: #ffd23f; }
+#search { flex: 1; min-width: 0; max-width: 380px; margin-left: auto; padding: 10px 12px; font: inherit; color: #fff; background: #1a1024; border: 2px solid #6a5a9c; }
+#search::placeholder { color: #b3a8d0; }
+#search:focus-visible, a:focus-visible, button:focus-visible { outline: 3px solid #ffe066; outline-offset: 1px; }
+#close { padding: 12px 14px; font-size: 10px; color: #fff; cursor: pointer; background: #6a5a9c; border: 3px solid #1a1024; box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.28), inset -2px -3px 0 rgba(0, 0, 0, 0.28); }
+#close:hover { filter: brightness(1.15); }
+
+#page { display: flex; align-items: flex-start; max-width: 1240px; margin: 0 auto; }
+#sections { position: sticky; top: 76px; flex: none; width: 212px; max-height: calc(100vh - 76px); padding: 20px 8px 20px 20px; overflow-y: auto; font-size: 9px; line-height: 1.5; scrollbar-width: thin; scrollbar-color: #6a5a9c transparent; }
+#sections a { display: block; padding: 8px 10px; color: #cfc6e8; text-decoration: none; border-left: 4px solid transparent; }
+#sections a:hover { color: #fff; background: #2a1b3d; }
+#sections a.here { color: #ffd23f; border-color: #ffd23f; background: #2a1b3d; }
+main { flex: 1; min-width: 0; padding: 20px 20px 60px; }
+#loading, #found { color: #ffe9a8; }
+#found { min-height: 24px; margin: 0; }
+
+section { margin-bottom: 44px; }
+h2 { margin: 0 0 12px; font-size: 18px; line-height: 1.4; color: #ffd23f; }
+.intro { max-width: 70ch; margin: 0 0 16px; color: #cfc6e8; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+.card { display: flex; gap: 14px; padding: 12px; background: #2a1b3d; }
+.card[hidden], section[hidden] { display: none; }
+.picture { flex: none; display: flex; align-items: center; justify-content: center; width: 76px; height: 76px; background: linear-gradient(#6fbdf0, #b5e2f7 62%, #6db356 62%, #5a9a47); }
+.picture canvas { width: 72px; height: 72px; }
+.text { min-width: 0; }
+h3 { margin: 4px 0 6px; font-size: 11px; line-height: 1.5; color: #fff; overflow-wrap: anywhere; }
+.text p { margin: 0 0 6px; font-size: 15px; color: #e0d8f2; }
+.text b { color: #9fd0ff; font-weight: 600; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 8px; line-height: 1.6; }
+.facts span { padding: 4px 7px; color: #ffe9a8; background: #40375f; }
+
+.tables { display: flex; flex-wrap: wrap; gap: 10px; }
+table { flex: 1 1 300px; align-self: flex-start; padding: 12px; background: #2a1b3d; border-spacing: 0; }
+caption { padding: 12px; font-size: 10px; text-align: left; color: #9fd0ff; background: #2a1b3d; }
+th, td { padding: 5px 8px; text-align: left; vertical-align: top; }
+th { width: 36%; font-weight: 600; color: #ffe9a8; }
+
+/* A phone: the sections become a row you can swipe. */
+@media (max-width: 760px) {
+    html { scroll-padding-top: 166px; }
+    header { flex-wrap: wrap; gap: 8px 12px; padding: 8px 12px; }
+    header img { width: 100px; }
+    h1 { font-size: 11px; }
+    #close { margin-left: auto; padding: 10px; }
+    #search { order: 3; flex: 1 0 100%; max-width: none; margin: 0; padding: 8px 10px; }
+    #page { display: block; }
+    #sections { top: 106px; z-index: 1; display: flex; width: auto; padding: 0 8px; overflow: auto hidden; background: #1a1024; scrollbar-width: none; }
+    #sections a { flex: none; padding: 12px 8px; border-left: 0; border-bottom: 3px solid transparent; }
+    main { padding: 12px 12px 40px; }
+    .card { padding: 10px; gap: 10px; }
+    .picture, .picture canvas { width: 60px; height: 60px; }
+}

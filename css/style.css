@@ -270,6 +270,7 @@ body {
 #musicBtn, #soundBtn { width: 146px; }
 #trackBtn { width: 236px; }
 #helpBtn { width: 146px; }
+#guideBtn { width: 166px; background: #a8831c; }
 .menu-btn.primary { min-width: 300px; padding: 20px 40px; font-size: 24px; background: #3f9a38; }
 .menu-btn.small { padding: 10px 14px; font-size: 10px; background: #40375f; }
 

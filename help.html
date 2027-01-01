@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>PimCraft - Help and guide</title>
+    <meta name="description" content="How to play PimCraft: every tool, enemy, animal and block explained.">
+    <meta name="theme-color" content="#2a1b3d">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/help.css">
+    <script src="lib/three.min.js"></script>
+</head>
+<body>
+    <header>
+        <img src="img/logo.svg" width="821" height="213" alt="PimCraft">
+        <h1>GUIDE</h1>
+        <input type="search" id="search" placeholder="Search: sword, panda, wagon..." aria-label="Search the guide">
+        <button id="close">CLOSE</button>
+    </header>
+    <div id="page">
+        <nav id="sections" aria-label="Sections"></nav>
+        <main id="content">
+            <p id="found" role="status"></p>
+            <p id="loading">Drawing the pictures...</p>
+        </main>
+    </div>
+    <script>
+        // As in index.html: first make sure that no old copies of files get mixed with new ones.
+        (async () => {
+            const seen = new Set();
+            const check = async url => {
+                if (seen.has(url)) return;
+                seen.add(url);
+                const code = await fetch(url, { cache: 'no-cache' }).then(r => r.text());
+                await Promise.all([...code.matchAll(/^import .*?from '(.+?)'/gm)].map(m => check(new URL(m[1], url).href)));
+            };
+            try { await check(new URL('js/guide.js', location.href).href); } catch (err) { console.warn('Could not check for updates', err); }
+            try { await import('./js/guide.js'); } catch (err) {
+                console.error(err);
+                const loading = document.getElementById('loading');
+                if (loading) loading.textContent = 'The guide could not be loaded. Please reload the page.';
+            }
+        })();
+    </script>
+</body>
+</html>

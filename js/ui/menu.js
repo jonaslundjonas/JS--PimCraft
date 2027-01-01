@@ -15,6 +15,7 @@ const TIPS = [
     'IN BUILD MODE YOU CAN START YOUR OWN FARM',
     'NO ANIMAL CAN JUMP OVER A FENCE',
     'PUT A STOP AT BOTH ENDS OF THE RAILS AND THE WAGON GOES TO AND FRO',
+    ['PRESS H FOR THE GUIDE: EVERYTHING EXPLAINED', 'TAP HELP + GUIDE: EVERYTHING EXPLAINED'],
     'RAILS IN A CIRCLE NEED NO STOPS',
     'RAILS CLIMB CLIFFS UP TO 4 BLOCKS HIGH',
     'A WAGON CARRIES A PILE OF 4 BLOCKS',
@@ -56,7 +57,7 @@ const TIPS = [
 ];
 
 export class Menu {
-    constructor({ onPlay, onNew, onSave, onLoad, onMusic, onSound, onMusicVolume, onSoundVolume, onMode, onDifficulty, onSeason, onTrack }) {
+    constructor({ onPlay, onNew, onSave, onLoad, onMusic, onSound, onMusicVolume, onSoundVolume, onMode, onDifficulty, onSeason, onTrack, onGuide }) {
         const fileInput = $('file-input');
         $('playBtn').addEventListener('click', onPlay);
         $('modeBtn').addEventListener('click', onMode);
@@ -70,6 +71,7 @@ export class Menu {
         $('musicVolume').addEventListener('input', e => onMusicVolume(e.target.value / 100));
         $('soundVolume').addEventListener('input', e => onSoundVolume(e.target.value / 100));
         $('helpBtn').addEventListener('click', () => this.help(true));
+        $('guideBtn').addEventListener('click', onGuide);
         $('helpClose').addEventListener('click', () => this.help(false));
         $('loadBtn').addEventListener('click', () => {
             // Phones do not know .pimcraft files and would not let you choose one.
