@@ -583,7 +583,7 @@ class Game {
         const block = this.world.raycast(eye, look, this.reach);
         const fights = weapon.kind !== 'tool' || FIGHTS.includes(weapon.mines);
         const wagon = fights && this.wagons.raycast(eye, look, Math.min(this.reach, block ? block.distance : Infinity));
-        if (wagon?.wagon.cargo.length) {
+        if (wagon && wagon.wagon.cargo.length) {
             // The top block first. It comes to your hand, so you can put it down again.
             const block = BLOCKS[this.wagons.unload(wagon.wagon)];
             this.toolbar.take(block.item);
