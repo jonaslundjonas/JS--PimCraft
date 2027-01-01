@@ -1,6 +1,6 @@
 import { AIR, BLOCKS, DIRECTIONS, ID } from './blocks.js';
 import { columnsOf } from './machines.js';
-import { endsOf, follow, lay, nameOfStop } from './rails.js';
+import { endsOf, follow, lay, nameOfStop, STEP, tooHighForStop } from './rails.js';
 
 const SIDES = ['n', 'e', 's', 'w'];
 const named = (base, dir) => ID[dir ? `${base}_${SIDES[dir]}` : base];
@@ -55,9 +55,13 @@ export function plan(world, item, hit, yaw) {
             break;
         }
         case 'rail':
-        case 'stop':
+        case 'stop': {
             if (!flatTop(world, x, y - 1, z)) return 'RAILS NEED SOLID GROUND';
-            return lay(blockAt(world), x, y, z, look, item.kind === 'stop').map(c => ({ ...c, id: ID[c.name] }));
+            const stop = item.kind === 'stop', track = lay(blockAt(world), x, y, z, look, stop).map(c => ({ ...c, id: ID[c.name] }));
+            const joined = STEP.some((_, dir) => follow(blockAt(world), { x, y, z }, [dir, 0])) || track.length > 1;
+            if (stop && !joined && tooHighForStop(blockAt(world), x, y, z)) return 'A STOP MUST BE LEVEL WITH THE LAST RAIL';
+            return track;
+        }
         case 'table': return roundTable(world, item, { x, y, z }, ny ? DIRECTIONS[look] : hit.normal);
         case 'furniture': return furnish(world, item, { x, y, z }, hit, wall, look);
         case 'door': {
@@ -75,7 +79,7 @@ const blockAt = world => (x, y, z) => { const id = world.get(x, y, z); return id
 function endTrack(world, { x, y, z, id }, look) {
     const at = blockAt(world), used = endsOf(BLOCKS[id]).filter(e => follow(at, { x, y, z }, e));
     if (used.length > 1) return 'PUT THE STOP AT THE END OF THE TRACK';
-    if (used[0]?.[1] || BLOCKS[id].machine.rail.startsWith('up')) return 'PUT THE STOP ON A FLAT PIECE';
+    if (endsOf(BLOCKS[id]).some(e => e[1])) return 'PUT THE STOP ON A FLAT PIECE';
     return [{ x, y, z, id: ID[nameOfStop(used.length ? (used[0][0] + 2) % 4 : look)] }];
 }
 

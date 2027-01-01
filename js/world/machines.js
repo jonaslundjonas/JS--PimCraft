@@ -2,7 +2,7 @@
 // their models; how they move is in wagons.js, springs.js, elevator.js and turntable.js.
 // Boxes are written as in furniture.js.
 import { cloth, finish, plain, shining, wood } from './furniture.js';
-import { CURVES, SIDES } from './rails.js';
+import { SHAPES, SIDES, heightAt, isCurve, nameOfRail } from './rails.js';
 
 const TIMBER = 0x7A5636, IRON = 0xB4BCC6, BLACK = 0x2A2A32, WHITE = 0xF7F4EE, RED = 0xD8323A, YELLOW = 0xF2C21A;
 export const MACHINES_TAB = 14;
@@ -12,18 +12,30 @@ const STRAIGHT = [
     ...wood(TIMBER, [1, 0, 1, 15, 0.9, 3], [1, 0, 5, 15, 0.9, 7], [1, 0, 9, 15, 0.9, 11], [1, 0, 13, 15, 0.9, 15]),
     ...plain(IRON, [3, 0.9, 0, 4.4, 1.9, 16], [11.6, 0.9, 0, 13, 1.9, 16])
 ];
-// From north to east, around the corner at x 16, z 0.
-const arc = (radius, count, size, low, high) => Array.from({ length: count }, (_, i) => {
-    const a = (i + 0.5) / count * Math.PI / 2, x = 16 - radius * Math.cos(a), z = radius * Math.sin(a);
-    return [Math.max(0, x - size), low, Math.max(0, z - size), Math.min(16, x + size), high, Math.min(16, z + size)];
-});
-const CURVE = [
-    ...wood(TIMBER, ...[0.14, 0.5, 0.86].flatMap(part => [3, 5.6, 8.2, 10.8, 13.4].map(r => {
-        const a = part * Math.PI / 2, x = 16 - r * Math.cos(a), z = r * Math.sin(a);
-        return [Math.max(0, x - 1.5), 0, Math.max(0, z - 1.5), Math.min(16, x + 1.5), 0.9, Math.min(16, z + 1.5)];
-    }))),
-    ...plain(IRON, ...arc(12.3, 13, 1, 0.9, 1.9), ...arc(3.7, 5, 0.9, 0.9, 1.9))
-];
+// From north to east, around the corner at x 16, z 0. high(part): how far up it is there.
+const curveModel = high => {
+    const at = (radius, part, size, low, thick) => {
+        const a = part * Math.PI / 2, x = 16 - radius * Math.cos(a), z = radius * Math.sin(a), up = high(part) * 16;
+        return [Math.max(0, x - size), low + up, Math.max(0, z - size), Math.min(16, x + size), low + thick + up, Math.min(16, z + size)];
+    };
+    const line = (radius, count, size, thick) => Array.from({ length: count }, (_, i) => at(radius, (i + 0.5) / count, size, 0.9, thick));
+    const steep = Math.max(high(0), high(1));           // closer together, so there are no gaps
+    return [
+        ...wood(TIMBER, ...[0.14, 0.5, 0.86].flatMap(part => [3, 5.6, 8.2, 10.8, 13.4].map(r => at(r, part, 1.5, 0, 0.9)))),
+        ...plain(IRON, ...line(12.3, 13 + steep * 8, 1, 1 + steep * 0.6), ...line(3.7, 5 + steep * 8, 0.9, 1 + steep * 0.6))
+    ];
+};
+// The bottom of a valley: thin slices, each at its own height.
+const valleyModel = (north, south) => Array.from({ length: 32 }, (_, i) => {
+    const up = heightAt(north, south, (i + 0.5) / 32)[0] * 16, z = i / 2, thick = 1 + Math.abs(heightAt(north, south, (i + 0.5) / 32)[1]) * 0.5;
+    return [...plain(IRON, [3, 0.9 + up, z, 4.4, 0.9 + thick + up, z + 0.5], [11.6, 0.9 + up, z, 13, 0.9 + thick + up, z + 0.5]), ...(i % 8 === 4 ? wood(TIMBER, [1, up, z - 0.75, 15, 0.9 + up, z + 1.25]) : [])];
+}).flat();
+function railModel(ends) {
+    const [[a, up], [, other]] = ends;
+    if (isCurve(ends)) return finish(curveModel(part => heightAt(up, other, part)[0]), a);
+    if (up && other) return finish(valleyModel(up, other), a);
+    return finish(STRAIGHT, a).map(b => up ? [...b.slice(0, 6), { ...b[6], rise: { dir: a, high: up } }] : b);
+}
 const STOP = [
     ...wood(TIMBER, [1, 0, 2, 15, 0.9, 4], [1, 0, 7, 15, 0.9, 9], [1, 0, 12, 15, 0.9, 14]), ...plain(IRON, [3, 0.9, 2, 4.4, 1.9, 16], [11.6, 0.9, 2, 13, 1.9, 16]),
     ...plain(BLACK, [3, 0.9, 1, 5, 9, 3], [11, 0.9, 1, 13, 9, 3]), ...plain(RED, [1, 6, 3, 4, 10, 5], [7, 6, 3, 10, 10, 5], [13, 6, 3, 15.4, 10, 5]), ...plain(WHITE, [4, 6, 3, 7, 10, 5], [10, 6, 3, 13, 10, 5])
@@ -73,15 +85,13 @@ export function addMachines(add) {
     });
     const SHOWN = { cat: MACHINES_TAB }, FLOOR = { support: [0, -1, 0] };
 
-    machine('rail', 'Rails', finish(STRAIGHT, 0), 'rail', { rail: 'ns' }, { item: 'rail', help: 'join up, bend and climb by themselves', ...SHOWN, ...FLOOR });
-    machine('rail_ew', 'Rails', finish(STRAIGHT, 1), 'rail', { rail: 'ew' }, { item: 'rail', ...FLOOR });
-    CURVES.forEach((name, dir) => machine(`rail_${name}`, 'Rails', finish(CURVE, dir), 'rail', { rail: name }, { item: 'rail', ...FLOOR }));
-    SIDES.forEach((s, dir) => {
-        const slope = finish(STRAIGHT, dir).map(b => [...b.slice(0, 6), { ...b[6], rise: dir }]);
-        machine(`rail_up_${s}`, 'Rails', slope, 'rail', { rail: `up_${s}` }, { item: 'rail', ...FLOOR, walls: [[0, 0, 0, 1, 0.5, 1]] });
-    });
+    for (const [shape, ends] of Object.entries(SHAPES)) {
+        const high = Math.max(ends[0][1], ends[1][1]);
+        machine(nameOfRail(shape), 'Rails', railModel(ends), 'rail', { rail: shape },
+            { item: 'rail', ...(shape === 'ns' ? SHOWN : {}), ...FLOOR, help: 'bend and climb by themselves, over mountains and into caves', walls: [[0, 0, 0, 1, high ? 0.5 : 0.12, 1]] });
+    }
     SIDES.forEach((s, dir) => machine(dir ? `rail_stop_${s}` : 'rail_stop', 'Track stop', finish(STOP, dir), 'stop', { stop: dir }, { item: 'rail_stop', ...(dir ? {} : SHOWN), help: 'the wagon waits here and goes back', ...FLOOR, walls: [[0, 0, 0, 1, 0.5, 1]] }));
-    machine('wagon', 'Mining wagon', finish(WAGON, 0), 'wagon', { wagon: true }, { ...SHOWN, help: 'put it on rails, then right click to ride' });
+    machine('wagon', 'Mining wagon', finish(WAGON, 0), 'wagon', { wagon: true }, { ...SHOWN, help: 'right click it with a block to load, with rails to ride' });
 
     for (const [name, { label, high, color }] of Object.entries(SPRINGS)) {
         machine(name, label, finish(springModel(color), 0), 'furniture', { launch: Math.sqrt(2 * 30 * high), high, color },

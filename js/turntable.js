@@ -1,7 +1,5 @@
 import { AIR, BLOCKS } from './world/blocks.js';
-import { Chunk } from './world/chunk.js';
-import { chunkCoord } from './world/terrain.js';
-import { buildSection } from './world/mesher.js';
+import { modelOf } from './world/model.js';
 import { columnsOf } from './world/machines.js';
 
 const HIGH = 32;                // blocks on top that turn along
@@ -190,26 +188,19 @@ export class Turntables {
             this.scene.add(t.group);
         }
         this.empty(t);
-        // The same way of drawing as the world, but with only these blocks in it.
+        // For walking and aiming: a world with only these blocks and the table in it.
         const { world } = this, view = Object.create(world);
         view.spinners = [];
         view.get = (x, y, z) => t.cells.has(key(x, y, z)) || (y === t.y && t.hasColumn(x, z)) ? world.get(x, y, z) : AIR;
         view.getter = view.get;
         t.view = view;
-        const chunks = new Map();
-        for (const at of t.cells) {
-            const [x, y, z] = at.split(',').map(Number), cx = chunkCoord(x), cz = chunkCoord(z), name = `${cx},${cz}`;
-            if (!chunks.has(name)) chunks.set(name, new Chunk(cx, cz));
-            chunks.get(name).set(x, y, z, world.get(x, y, z));
-        }
-        for (const chunk of chunks.values()) for (const sy of chunk.sections.keys()) {
-            for (const mesh of buildSection(view, chunk, sy, world.textures, false)) {
-                mesh.position.x -= t.mx;
-                mesh.position.z -= t.mz;
-                mesh.updateMatrix();
-                t.group.add(mesh);
-                t.meshes.push(mesh);
-            }
+        const blocks = [...t.cells].map(at => { const [x, y, z] = at.split(',').map(Number); return [x, y, z, world.get(x, y, z)]; });
+        for (const mesh of modelOf(world, blocks)) {
+            mesh.position.x -= t.mx;
+            mesh.position.z -= t.mz;
+            mesh.updateMatrix();
+            t.group.add(mesh);
+            t.meshes.push(mesh);
         }
     }
 

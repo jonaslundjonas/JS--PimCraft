@@ -1,16 +1,20 @@
 import { glue } from './entities/bake.js';
-import { AIR, BLOCKS } from './world/blocks.js';
+import { AIR, BLOCKS, ID, blockName } from './world/blocks.js';
 import { finish } from './world/furniture.js';
 import { WAGON } from './world/machines.js';
-import { STEP, endsOf, follow, isTrack } from './world/rails.js';
+import { modelOf } from './world/model.js';
+import { STEP, endsOf, follow, heightAt, isCurve, isTrack } from './world/rails.js';
 
 const SPEED = { flat: 6.5, up: 5, down: 11 };
+const CARGO = 4;                // blocks in one wagon, on top of each other
+const SMALL = 0.62;             // how big they are in there
 const WAIT = 3;                 // seconds at a stop
 const MOST = 30;
 const ROOM = 1.15;              // between two wagons
 const SIT = 0.42;
 
-// Mining wagons. They run by themselves, turn back at a track stop, and take you along.
+// Mining wagons. They run by themselves, turn back at a track stop, and take you
+// or a pile of blocks along.
 export class Wagons {
     constructor(scene, world, mobs, player) {
         Object.assign(this, { scene, world, mobs, player });
@@ -32,8 +36,40 @@ export class Wagons {
         this.list = [];
     }
 
-    describe() { return this.list.map(w => [w.x, w.y, w.z]); }
-    restore(list) { for (const [x, y, z] of list.slice(0, MOST)) this.make(x, y, z, 0); }
+    describe() { return this.list.map(w => [w.x, w.y, w.z, ...w.cargo.map(blockName)]); }
+    restore(list) {
+        for (const [x, y, z, ...names] of list.slice(0, MOST)) {
+            const w = this.make(x, y, z, 0);
+            w.cargo = names.slice(0, CARGO).map(n => ID[n]).filter(Boolean);
+            this.pile(w);
+        }
+    }
+
+    // --- The load ---
+    // Whole blocks and small things; nothing that flows, lives, moves or takes two blocks.
+    canCarry(block) { return !block.liquid && !block.animal && !block.food && !block.machine && !block.pair && block.kind !== 'door'; }
+
+    // Returns how many there are now, or 0 when it is full.
+    load(w, block) {
+        if (w.cargo.length >= CARGO) return 0;
+        w.cargo.push(block.id);
+        this.pile(w);
+        return w.cargo.length;
+    }
+
+    // Takes the top one off and returns its id.
+    unload(w) {
+        const id = w.cargo.pop();
+        this.pile(w);
+        return id;
+    }
+
+    pile(w) {
+        for (const m of w.pile.children) m.geometry.dispose();
+        w.pile.clear();
+        const meshes = modelOf(this.world, w.cargo.map((id, i) => [0, i, 0, id]));
+        if (meshes.length) w.pile.add(...meshes);
+    }
 
     // Returns why not, or null.
     add(x, y, z, look) {
@@ -52,7 +88,10 @@ export class Wagons {
         this.scene.add(mesh);
         const block = this.at(x, y, z), ends = isTrack(block) ? endsOf(block) : [[0, 0]];
         const to = Math.max(0, ends.findIndex(e => e[0] === look));
-        const w = { mesh, x, y, z, from: ends.length > 1 ? 1 - to : 0, part: 0.5, speed: 0, wait: 0, yaw: null, turned: 0, rattle: 0, fall: 0, ended: false };
+        const w = { mesh, x, y, z, from: ends.length > 1 ? 1 - to : 0, part: 0.5, speed: 0, wait: 0, yaw: null, turned: 0, rattle: 0, fall: 0, ended: false, cargo: [], pile: new THREE.Group() };
+        w.pile.scale.setScalar(SMALL);
+        w.pile.position.set(-SMALL / 2, 0.38, -SMALL / 2);
+        mesh.add(w.pile);
         mesh.position.set(x + 0.5, y + 0.1, z + 0.5);
         this.list.push(w);
         this.pose(w);
@@ -61,6 +100,8 @@ export class Wagons {
 
     remove(w) {
         if (this.player.seat?.ride === w) this.player.stand();
+        w.cargo = [];
+        this.pile(w);
         this.scene.remove(w.mesh);
         this.list = this.list.filter(o => o !== w);
     }
@@ -72,7 +113,7 @@ export class Wagons {
         for (const wagon of this.list) {
             if (!wagon.mesh.visible || this.player.seat?.ride === wagon) continue;
             const p = wagon.mesh.position;
-            const box = new THREE.Box3(new THREE.Vector3(p.x - 0.48, p.y, p.z - 0.48), new THREE.Vector3(p.x + 0.48, p.y + 0.85, p.z + 0.48));
+            const box = new THREE.Box3(new THREE.Vector3(p.x - 0.48, p.y, p.z - 0.48), new THREE.Vector3(p.x + 0.48, p.y + Math.max(0.85, 0.38 + wagon.cargo.length * SMALL), p.z + 0.48));
             if (!ray.intersectBox(box, point)) continue;
             const distance = point.distanceTo(origin);
             if (distance <= most && (!best || distance < best.distance)) best = { wagon, distance, point: point.clone() };
@@ -170,13 +211,13 @@ export class Wagons {
 
     rise(w, block) {
         const { from, to } = this.way(w, block);
-        return (to ? to[1] : 0) - (from ? from[1] : 0);
+        return heightAt(from ? from[1] : 0, to ? to[1] : 0, w.part)[1];
     }
 
     length({ stop, from, to }) {
         if (stop) return 0.5;
-        if (from[0] % 2 !== to[0] % 2) return 0.785;
-        return from[1] || to[1] ? 1.414 : 1;
+        const flat = isCurve([from, to]) ? 0.785 : 1, [a, b] = [from[1], to[1]];
+        return a && b ? Math.hypot(0.5, a) + Math.hypot(0.5, b) : Math.hypot(flat, a - b);
     }
 
     // Place and direction on the track. part: 0 where it came in, 1 where it leaves.
@@ -184,13 +225,14 @@ export class Wagons {
         const way = this.way(w, block), { from, to } = way, t = w.part;
         const edge = e => [0.5 + STEP[e[0]][0] * 0.5, e[1], 0.5 + STEP[e[0]][1] * 0.5];
         const a = from ? edge(from) : [0.5, 0, 0.5], b = to ? edge(to) : [0.5, 0, 0.5];
-        if (from && to && from[0] % 2 !== to[0] % 2) {
+        const [y, dy] = heightAt(a[1], b[1], t);
+        if (from && to && isCurve([from, to])) {
             // A quarter of a circle around the corner between both ends.
             const cx = 0.5 + (STEP[from[0]][0] + STEP[to[0]][0]) * 0.5, cz = 0.5 + (STEP[from[0]][1] + STEP[to[0]][1]) * 0.5;
             const angle = t * Math.PI / 2, c = Math.cos(angle), s = Math.sin(angle);
-            return { x: cx + (a[0] - cx) * c + (b[0] - cx) * s, y: 0, z: cz + (a[2] - cz) * c + (b[2] - cz) * s, dx: -(a[0] - cx) * s + (b[0] - cx) * c, dy: 0, dz: -(a[2] - cz) * s + (b[2] - cz) * c };
+            return { x: cx + (a[0] - cx) * c + (b[0] - cx) * s, y, z: cz + (a[2] - cz) * c + (b[2] - cz) * s, dx: -(a[0] - cx) * s + (b[0] - cx) * c, dy, dz: -(a[2] - cz) * s + (b[2] - cz) * c };
         }
-        return { x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, z: a[2] + (b[2] - a[2]) * t, dx: b[0] - a[0], dy: b[1] - a[1], dz: b[2] - a[2] };
+        return { x: a[0] + (b[0] - a[0]) * t, y, z: a[2] + (b[2] - a[2]) * t, dx: b[0] - a[0], dy, dz: b[2] - a[2] };
     }
 
     pose(w) {

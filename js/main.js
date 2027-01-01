@@ -577,6 +577,14 @@ class Game {
         const block = this.world.raycast(eye, look, this.reach);
         const fights = weapon.kind !== 'tool' || FIGHTS.includes(weapon.mines);
         const wagon = fights && this.wagons.raycast(eye, look, Math.min(this.reach, block ? block.distance : Infinity));
+        if (wagon?.wagon.cargo.length) {
+            // The top block first. It comes to your hand, so you can put it down again.
+            const block = BLOCKS[this.wagons.unload(wagon.wagon)];
+            this.toolbar.take(block.item);
+            this.hud.showName(block.label, `${wagon.wagon.cargo.length} LEFT IN THE WAGON`);
+            this.audio.play('place', wagon.point, block.material || 'stone');
+            return;
+        }
         if (wagon) {
             this.wagons.remove(wagon.wagon);
             this.particles.burst(wagon.point, 0x8D96A3);
@@ -925,6 +933,14 @@ class Game {
         const hit = this.wagons.raycast(eye, look, Math.min(this.reach, block ? block.distance : Infinity));
         if (hit && !this.input.sprint) {
             this.placeCooldown = 0.4;
+            const { block: held } = this.toolbar;
+            if (this.wagons.canCarry(held) && player.seat?.ride !== hit.wagon) {
+                const count = this.wagons.load(hit.wagon, held);
+                this.hud.toast(count ? `LOADED ${count} OF 4${count === 1 ? '. TO RIDE, HOLD RAILS OR A WAGON' : ''}` : 'THIS WAGON IS FULL');
+                if (count) this.audio.play('place', hit.point, held.material || 'stone');
+                return true;
+            }
+            if (hit.wagon.cargo.length) { this.hud.toast('HIT IT WITH A TOOL TO UNLOAD IT FIRST'); return true; }
             this.wagons.ride(hit.wagon);
             this.hud.toast(this.input.touch || this.input.padPlaying ? 'JUMP TO GET OUT' : 'PRESS R TO GET OUT');
             return true;

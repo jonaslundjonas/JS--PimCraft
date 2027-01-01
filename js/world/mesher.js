@@ -91,12 +91,12 @@ function plantFor(roll, meadow, flora, season) {
 }
 
 // One flat rectangle: corners given as in FACES, but anywhere inside the block.
-// rise: slopes up one block to that direction.
+// rise: { dir, high }, slopes up that many blocks to that direction.
 function addFace(o, face, tile, x, y, z, box, uv, shade, color, rise) {
     const v = o.pos.length / 3;
     for (const p of face.c) {
         const px = p[0] ? box[3] : box[0], py = p[1] ? box[4] : box[1], pz = p[2] ? box[5] : box[2];
-        o.pos.push(x + px, y + py + (rise === undefined ? 0 : [1 - pz, px, pz, 1 - px][rise]), z + pz);
+        o.pos.push(x + px, y + py + (rise ? rise.high * [1 - pz, px, pz, 1 - px][rise.dir] : 0), z + pz);
         o.nor.push(face.n[0], face.n[1], face.n[2]);
         // Without its own picture part, a box shows the part of the tile it covers.
         let s, t;                               // never into the next tile
@@ -127,7 +127,7 @@ function addShape(out, block, textures, x, y, z, here, color) {
             const face = FACES[f];
             const axis = face.n.findIndex(v => v !== 0);
             const edge = face.n[axis] > 0 ? box[axis + 3] === 1 : box[axis] === 0;
-            if (edge && paint?.rise === undefined) {
+            if (edge && !paint?.rise) {
                 const next = padded[here + face.step];
                 if (FULL[next] || (next === block.id && block.kind === 'window')) continue;
             }
