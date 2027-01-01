@@ -23,6 +23,7 @@ import { Sky } from './sky.js';
 import { Tnt } from './tnt.js';
 import { History } from './history.js';
 import { Hook } from './hook.js';
+import { Bubbles } from './bubbles.js';
 import { Fireworks, Sparks } from './fireworks.js';
 import { Quality } from './quality.js';
 import { Inventory } from './ui/inventory.js';
@@ -73,6 +74,7 @@ class Game {
         this.flames = new Sparks(this.scene, { max: 700, glow: false });
         this.mobs.sparks = this.flames;
         this.fireworks = new Fireworks(this.world, this.sparks);
+        this.bubbles = new Bubbles(this.scene, this.world, this.mobs);
         this.bucket = null;             // what is in it: 'water', 'lava' or nothing
         this.hud = new Hud();
         this.audio = new Audio();
@@ -255,15 +257,23 @@ class Game {
             hud.toast(kind.message);
             if (!kind.food) audio.play('boost');
         };
-        projectiles.onFire = (kind, at) => audio.play({ arrow: 'crossbow', carrot: 'shoot', bomb: 'throw', fireball: 'fire' }[kind], at);
-        projectiles.onHitMob = (shot, mob, point) => this.strike(mob, shot.weapon, shot.velocity.clone().normalize(), point, point.distanceTo(shot.start));
-        projectiles.onSizzle = point => { audio.play('sizzle', point); this.particles.burst(point, 0xE8F4FF); };
+        projectiles.onFire = (kind, at) => audio.play({ bubble: 'blow', arrow: 'crossbow', carrot: 'shoot', bomb: 'throw', fireball: 'fire' }[kind], at);
+        projectiles.onHitMob = (shot, mob, point) => shot.kind === 'bubble' ? this.catchWithBubble(mob) : this.strike(mob, shot.weapon, shot.velocity.clone().normalize(), point, point.distanceTo(shot.start));
+        projectiles.onWater = (shot, point) => {
+            if (shot.kind === 'bubble') { this.popAt(point); return; }
+            audio.play('sizzle', point);
+            this.particles.burst(point, 0xE8F4FF);
+        };
+        this.bubbles.onPop = (point, size) => this.popAt(point, size);
+        this.bubbles.onCatch = point => audio.play('caught', point);
+        mobs.onPopped = bubble => this.bubbles.burst(bubble);
         projectiles.onEnd = (shot, point, block) => {
             if (block && BLOCKS[block.id].blast) this.tnt.light(block.x, block.y, block.z);
             if (shot.kind === 'bomb') {
                 audio.play('explode', point);
                 this.explode(point, { ...shot.weapon, damage: this.power(shot.weapon), radius: 2.5, self: 15 });
             }
+            else if (shot.kind === 'bubble') { if (!shot.caught) this.popAt(point); }
             else if (shot.kind === 'arrow') { if (block) audio.play('thud', point); }
             else this.particles.burst(point, shot.kind === 'fireball' ? 0xFF8A00 : 0xFF8C00);
         };
@@ -395,6 +405,7 @@ class Game {
         this.tnt.clear();
         this.hook.release();
         this.fireworks.clear();
+        this.bubbles.clear();
         this.sparks.clear();
         this.flames.clear();
         this.history.clear();
@@ -498,6 +509,11 @@ class Game {
 
         const eye = this.player.eye;
         const look = this.player.lookDirection;
+        if (weapon.shot === 'bubble' && this.player.underwater) {
+            this.popAt(eye.addScaledVector(look, 0.9));
+            this.hud.toast('BUBBLES BURST UNDER WATER');
+            return;
+        }
         if (weapon.kind === 'shoot' || weapon.kind === 'throw') {
             const kind = weapon.shot || 'bomb';
             const aim = look.clone();
@@ -535,8 +551,26 @@ class Game {
 
     power(weapon) { return weapon.damage * (this.player.boosts.power > 0 ? 2 : 1); }
 
+    // Returns true when it was caught, so the little bubble became a big one.
+    catchWithBubble(mob) {
+        const why = this.bubbles.capture(mob);
+        if (why) this.hud.toast(why);
+        return why === null;
+    }
+
+    popAt(point, size = 0.25) {
+        this.audio.play('pop', point);
+        for (let i = 0, n = size > 0.3 ? 40 : 14; i < n; i++) {
+            const a = Math.random() * Math.PI * 2, y = Math.random() * 2 - 1, r = Math.sqrt(1 - y * y);
+            const x = Math.cos(a) * r, z = Math.sin(a) * r, speed = 0.8 + Math.random() * 1.4;
+            this.sparks.add(point.x + x * size, point.y + y * size, point.z + z * size, x * speed, y * speed, z * speed,
+                [[0.5, 0.8, 1], [1, 0.65, 0.9], [0.8, 1, 0.85]][i % 3], 0.3 + Math.random() * 0.3, { size: 0.07, gravity: 4, drag: 1.5 });
+        }
+    }
+
     // distance: how far an arrow or carrot has flown.
     strike(mob, weapon, direction, point, distance = 0) {
+        if (mob.bubble) { this.bubbles.burst(mob.bubble); return; }
         if (mob.armored && !weapon.pierces) {
             this.audio.play('clang', point);
             this.hud.toast('ONLY ARROWS HURT THE DRAGON');
@@ -901,6 +935,7 @@ class Game {
         this.powerups.update(dt, player, !this.build);
         this.particles.update(dt);
         this.fireworks.update(dt);
+        this.bubbles.update(dt);
         this.sparks.update(dt);
         this.flames.update(dt);
         const speed = player.onGround ? Math.hypot(player.velocity.x, player.velocity.z) : 0;

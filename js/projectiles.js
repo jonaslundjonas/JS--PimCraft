@@ -1,11 +1,13 @@
 import { PLAYER } from './config.js';
 import { BLOCKS } from './world/blocks.js';
+import { bubbleMaterial } from './bubbles.js';
 
 const KINDS = {
     carrot:   { color: 0xFF8C00, size: [0.1, 0.1, 0.45], gravity: 6, life: 3 },
     arrow:    { color: 0x6B4A2E, size: [0.045, 0.045, 0.85], gravity: 2.5, life: 5,
         more: [[0xC4CCD6, [0.09, 0.09, 0.14], [0, 0, 0.46]], [0xF4F4F4, [0.16, 0.02, 0.16], [0, 0, -0.36]], [0xE8203A, [0.02, 0.16, 0.16], [0, 0, -0.36]]] },
     fireball: { color: 0xFF5A00, size: [0.3, 0.3, 0.3], gravity: 0, life: 4 },
+    bubble:   { ball: 0.24, gravity: -0.5, life: 1.9 },
     bomb:     { color: 0xD22B2B, size: [0.3, 0.3, 0.3], gravity: 18, life: 2 }
 };
 const STAYS = 10;                   // seconds an arrow stays in a wall
@@ -21,15 +23,15 @@ export class Projectiles {
         this.assets = {};
         for (const [name, k] of Object.entries(KINDS)) {
             this.assets[name] = {
-                geometry: new THREE.BoxGeometry(...k.size),
-                material: new THREE.MeshBasicMaterial({ color: k.color }),
+                geometry: k.ball ? new THREE.SphereGeometry(k.ball, 16, 12) : new THREE.BoxGeometry(...k.size),
+                material: k.ball ? bubbleMaterial() : new THREE.MeshBasicMaterial({ color: k.color }),
                 more: (k.more || []).map(([color, size, at]) => ({ geometry: new THREE.BoxGeometry(...size), material: new THREE.MeshBasicMaterial({ color }), at }))
             };
         }
         this.onFire = () => {};         // (kind, position)
         this.onHitMob = () => {};       // (shot, mob, point)
         this.onEnd = () => {};          // (shot, point, block or null)
-        this.onSizzle = () => {};       // (point), when water puts out a fireball
+        this.onWater = () => {};        // (shot, point), when a fireball or bubble gets wet
     }
 
     fire(kind, from, direction, speed, info) {
@@ -71,9 +73,9 @@ export class Projectiles {
         const from = shot.mesh.position.clone();
         const distance = shot.velocity.length() * dt;
         const direction = shot.velocity.clone().normalize();
-        if (shot.kind === 'fireball') {
+        if (shot.kind === 'fireball' || shot.kind === 'bubble') {
             const water = this.waterAhead(from, direction, distance);
-            if (water) { this.onSizzle(water); return false; }
+            if (water) { this.onWater(shot, water); return false; }
         }
         const block = this.world.raycast(from, direction, distance);
         const reach = block ? block.distance : distance;
@@ -81,7 +83,7 @@ export class Projectiles {
         if (shot.owner === 'player') {
             const hit = mobs.raycast(from, direction, reach);
             if (hit) {
-                if (shot.kind !== 'bomb') this.onHitMob(shot, hit.mob, hit.point);
+                if (shot.kind !== 'bomb') shot.caught = this.onHitMob(shot, hit.mob, hit.point) === true;
                 this.onEnd(shot, hit.point, null);
                 return false;
             }

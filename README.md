@@ -18,6 +18,7 @@ The game is a web app hosted on GitHub Pages only. Everything it needs is in thi
 | `js/tnt.js`, `js/hook.js` | Lit TNT, the grappling hook |
 | `js/history.js` | Undo in Build mode |
 | `js/sky.js` | Day and night, sun, moon, clouds, fog, fireflies |
+| `js/bubbles.js` | Creatures caught in a bubble |
 | `js/fireworks.js` | Fireworks, and the dots that also make dragon fire |
 | `js/entities/bake.js` | Glues the boxes of a creature together, so it draws quickly |
 | `js/touch.js` | Touch controls for phones and tablets |

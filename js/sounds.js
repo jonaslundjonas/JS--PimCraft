@@ -284,6 +284,22 @@ export const SOUNDS = {
     flap: many(3, 0.5, () => new Sound(0.55).noise({ seconds: 0.5, level: 1.2, type: 'low', from: 260, to: 90, attack: 0.1, curve: 1.3 })
         .noise({ seconds: 0.3, level: 0.3, type: 'band', from: 700, to: 300, attack: 0.08 }).finish()),
 
+    // --- Bubbles ---
+    blow: many(3, 0.4, () => new Sound(0.5)
+        .noise({ seconds: 0.3, level: 0.5, type: 'band', from: 700, to: 1500, attack: 0.06, curve: 1.2 })
+        .tone({ at: 0.06, seconds: 0.26, level: 0.9, pitch: [rnd(260, 320), 560, 640], attack: 0.04, curve: 1.1, vibrato: 0.03, speed: 14 }).finish()),
+    caught: many(3, 0.45, () => {
+        const f = rnd(300, 360);
+        return new Sound(0.7).tone({ seconds: 0.5, level: 1, pitch: [f, f * 1.5, f * 1.4, f * 2.1], attack: 0.03, curve: 1.1, vibrato: 0.05, speed: 11 })
+            .bubbles({ at: 0.1, seconds: 0.4, count: 6, level: 0.25, from: 600, to: 1500 }).finish();
+    }),
+    pop: many(4, 0.5, () => {
+        const f = rnd(700, 950);
+        return new Sound(0.3).tone({ seconds: 0.06, level: 1, pitch: [f * 0.6, f * 1.7], curve: 1.2, attack: 0.002 })
+            .noise({ seconds: 0.05, level: 0.8, type: 'band', from: 3200, to: 1400 })
+            .bubbles({ at: 0.05, seconds: 0.15, count: 4, level: 0.25, from: 900, to: 2200 }).finish();
+    }),
+
     // --- Enemies ---
     hop: many(3, 0.12, () => impact(new Sound(0.15), MATERIALS.grass, { power: 0.35 }).finish()),
     squish: many(4, 0.4, () => new Sound(0.35)

@@ -55,6 +55,7 @@ export class Mobs {
         this.onVoice = () => {};        // (mob)
         this.onSound = () => {};        // (name, position)
         this.onRoar = () => {};         // (dragon)
+        this.onPopped = () => {};       // (bubble), when a caught creature is hit
         this.onPet = () => {};          // (pet), when it comes to you
         this.sparks = null;             // for dragon fire
         this.petsDue = [];              // friends that still have to arrive
@@ -185,6 +186,7 @@ export class Mobs {
     // Every way to hurt a creature ends up here.
     // pierces: an arrow, the only thing that gets through a dragon's scales.
     hurt(mob, damage, direction = null, push = 0, up = 0, pierces = false) {
+        if (mob.bubble) { this.onPopped(mob.bubble); return; }       // only the bubble breaks
         if (mob.health <= 0 || !this.list.includes(mob) || (mob.armored && !pierces)) return;
         mob.takeHit(damage, direction, push, up);
         if (mob.health > 0) return;
@@ -235,6 +237,7 @@ export class Mobs {
                 this.remove(mob);
                 continue;
             }
+            if (mob.bubble) continue;           // floats; see bubbles.js
             mob.update(dt, player, time);
             if (player.health <= 0) return;     // the world is being reset
         }
