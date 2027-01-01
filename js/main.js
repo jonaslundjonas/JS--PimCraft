@@ -218,6 +218,7 @@ class Game {
             hud.showName(weapons.current.label, weapons.current.help);
         };
         input.onPlaying = playing => {
+            if (!playing) document.getElementById('speed').innerText = this.quality.report;
             audio.start();
             document.body.classList.toggle('playing', playing);
             if (!playing) this.keepWorld();
@@ -822,9 +823,12 @@ class Game {
         requestAnimationFrame(() => this.frame());
         const now = performance.now();
         const real = (now - this.lastFrame) / 1000;
+        // Fast phone screens ask for 120 frames a second. Half of that is smooth,
+        // and keeps the phone cool enough to hold on to it.
+        if (PHONE && real < 0.01) return;
         this.lastFrame = now;
         this.hud.frame(real);
-        this.quality.frame(real);
+        if (this.input.enabled) this.quality.frame(real);
         this.gamepad.update(Math.min(real, 0.1));
         if (this.input.enabled) this.update(Math.min(real, 0.1));
         this.world.update(this.player.pos.x, this.player.pos.z, CHUNK_BUDGET_MS);

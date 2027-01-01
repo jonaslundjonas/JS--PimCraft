@@ -529,3 +529,7 @@ canvas { display: block; }
     .touch #boss { top: 90px; width: 60%; }
     .touch #help { padding: 14px 8px; }
 }
+
+/* How fast the game ran, at the bottom of the Controls page */
+#speed { margin: 0 0 10px; font-size: 9px; color: #b9b2c8; }
+#speed:empty { display: none; }
