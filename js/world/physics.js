@@ -37,7 +37,7 @@ export function boxHitsWorld(world, x, y, z, half, height) {
 // Would a body be in the way of this block?
 export function bodyInBlock(block, bx, by, bz, pos, half, height) {
     if (!block.solid) return false;
-    return (block.boxes || [[0, 0, 0, 1, 1, 1]]).some(b => pos.x + half > bx + b[0] && pos.x - half < bx + b[3]
+    return (block.walls || block.boxes || [[0, 0, 0, 1, 1, 1]]).some(b => pos.x + half > bx + b[0] && pos.x - half < bx + b[3]
         && pos.z + half > bz + b[2] && pos.z - half < bz + b[5] && pos.y + height > by + b[1] && pos.y < by + b[4] - EPS);
 }
 

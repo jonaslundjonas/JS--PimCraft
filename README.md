@@ -20,6 +20,7 @@ The game is a web app hosted on GitHub Pages only. Everything it needs is in thi
 | `js/sky.js` | Day and night, sun, moon, clouds, fog, fireflies |
 | `js/bubbles.js` | Creatures caught in a bubble |
 | `js/feeding.js`, `js/world/food.js` | Feeding the animals; every food and who likes it |
+| `js/world/furniture.js` | Furniture: every model and what it does |
 | `js/fireworks.js` | Fireworks, and the dots that also make dragon fire |
 | `js/entities/bake.js` | Glues the boxes of a creature together, so it draws quickly |
 | `js/touch.js` | Touch controls for phones and tablets |
@@ -38,6 +39,7 @@ The game is a web app hosted on GitHub Pages only. Everything it needs is in thi
 **New block:** add a tile and an entry in `js/world/blocks.js`.
 **Landscape:** `js/world/terrain.js`. Add a new generation instead of changing one, so old saves still fit.
 **New creature:** extend `Mob` in a new file, then add it to `KINDS` in `js/entities/spawner.js`.
+**New furniture:** add an entry in `js/world/furniture.js`.
 **New food:** add an entry in `js/world/food.js`.
 **New weapon:** add an entry in `js/weapons.js`.
 **New power-up:** add an entry in `js/powerups.js`.

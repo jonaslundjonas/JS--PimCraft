@@ -1,5 +1,5 @@
 import { CHUNK_SIZE, DEEP_DISTANCE, DEEP_Y, FARTHEST, FIRST_WORLD, LAMP_RANGE, LAMP_STEPS, VIEW } from '../config.js';
-import { AIR, BLOCKS, ID, liquidHeight, shapeOf } from './blocks.js';
+import { AIR, BLOCKS, ID, aimOf, liquidHeight } from './blocks.js';
 import { createTerrain, chunkCoord } from './terrain.js';
 import { Chunk } from './chunk.js';
 import { buildSection } from './mesher.js';
@@ -182,7 +182,7 @@ export class World {
             const id = this.get(pos[0], pos[1], pos[2]);
             const block = BLOCKS[id];
             let hit = null;
-            if (block && block.boxes) hit = rayBoxes(shapeOf(block, this.getter, pos[0], pos[1], pos[2]), o, d, pos, maxDistance);
+            if (block && block.boxes) hit = rayBoxes(aimOf(block, this.getter, pos[0], pos[1], pos[2]), o, d, pos, maxDistance);
             else if (block && axis >= 0 && (liquids || !block.liquid)) {
                 const normal = [0, 0, 0];
                 normal[axis] = -step[axis];
@@ -242,9 +242,14 @@ export class World {
         this.lamps.forEach((lamp, i) => {
             const g = i < count && near[i];
             lamp.visible = i < count;
-            lamp.intensity = g ? 1.4 * power : 0;
+            lamp.intensity = 0;
             if (!g) return;
-            lamp.color.setHex(BLOCKS[g.glow[3]].light);
+            const { light, shine } = BLOCKS[g.glow[3]];
+            // Many lamps in one room share the work, or it would be far too bright.
+            const room = shine < 1 ? near.slice(0, count).filter(o => BLOCKS[o.glow[3]].shine < 1
+                && Math.hypot(o.glow[0] - g.glow[0], o.glow[1] - g.glow[1], o.glow[2] - g.glow[2]) < 9).length : 1;
+            lamp.intensity = 1.4 * power * shine / Math.pow(room, 0.55);
+            lamp.color.setHex(light);
             lamp.position.set(g.glow[0] + 0.5, g.glow[1] + 0.5, g.glow[2] + 0.5);
         });
     }

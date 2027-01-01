@@ -3,6 +3,10 @@ import { eatersOf } from '../world/food.js';
 import { WEAPONS } from '../weapons.js';
 import { drawIcon, drawToolIcon } from './icons.js';
 
+const HELP = {
+    sit: 'you can sit on it', sleep: 'sleep until morning', switch: 'can be switched on and off', water: 'with running water', flush: 'it really flushes',
+    piano: 'play it', radio: 'changes the music', clock: 'tells the time'
+};
 const $ = id => document.getElementById(id);
 
 // The screen with every tool, animal, food and block, one tab for each kind.
@@ -85,7 +89,7 @@ export class Inventory {
         const { button, label, help, block } = this.item;
         button.classList.add('selected');
         if (this.open) button.scrollIntoView({ block: 'nearest' });
-        const note = help ? help.toLowerCase() : block && block.food ? eatersOf(block.food) : block && block.animal && !this.isBuild() ? 'can be placed in Build mode' : '';
+        const note = help ? help.toLowerCase() : block && block.use ? HELP[block.use] : block && block.food ? eatersOf(block.food) : block && block.animal && !this.isBuild() ? 'can be placed in Build mode' : '';
         $('inventory-name').innerText = note ? `${label}: ${note}` : label;
     }
 

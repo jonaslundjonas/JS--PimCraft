@@ -12,7 +12,7 @@ export class Chunk {
         this.cz = cz;
         this.x0 = cx * S;
         this.z0 = cz * S;
-        this.sections = new Map();      // section y -> Uint8Array of block ids
+        this.sections = new Map();      // section y -> Uint16Array of block ids
         this.glow = new Map();          // "x,y,z" -> [x, y, z, id] of every shining block
         this.meshes = new Map();        // section y -> THREE.Mesh[]
         this.dirty = new Set();         // section ys that need a new mesh
@@ -51,7 +51,7 @@ export class Chunk {
         let section = this.sections.get(sy);
         if (!section) {
             if (id === AIR) return;
-            section = new Uint8Array(VOLUME);
+            section = new Uint16Array(VOLUME);
             this.sections.set(sy, section);
         }
         const i = (x - this.x0) + (z - this.z0) * S + (y - sy * S) * S * S;
@@ -66,7 +66,7 @@ export class Chunk {
     fill(x, y, z, id) {
         const sy = y >> 4;
         let section = this.sections.get(sy);
-        if (!section) this.sections.set(sy, section = new Uint8Array(VOLUME));
+        if (!section) this.sections.set(sy, section = new Uint16Array(VOLUME));
         section[(x & 15) + (z & 15) * S + (y & 15) * S * S] = id;
         if (BLOCKS[id].light) this.addGlow(x, y, z, id);
     }

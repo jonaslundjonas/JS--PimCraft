@@ -72,6 +72,7 @@ const chime = (s, n, at, level = 0.5, seconds = 0.7) => s
     .bell({ at, seconds, level, pitch: note(n), ratio: 3.01, depth: 0.9 })
     .struck([[note(n) * 2, seconds * 0.5, level * 0.3], [note(n) * 5.4, 0.06, level * 0.2]], { at, vary: 0 });
 
+let pianoKey = 0;
 export const SOUNDS = {
     // --- Blocks, per material ---
     ...Object.fromEntries(Object.entries(MATERIALS).flatMap(([name, m]) => [
@@ -166,6 +167,15 @@ export const SOUNDS = {
         [72, 76, 79].forEach((n, i) => chime(s, n, 0.26 + i * 0.06, 0.34));
         return s.finish();
     }),
+    switch: many(2, 0.35, () => new Sound(0.12).struck([[1500, 0.03, 0.6], [820, 0.05, 0.6]]).struck([[2100, 0.02, 0.5]], { at: 0.045 }).noise({ seconds: 0.012, level: 0.4, type: 'high', from: 2600 }).finish()),
+    flush: many(2, 0.4, () => new Sound(2.1)
+        .noise({ seconds: 1.9, level: 1.2, type: 'band', from: 1500, to: 420, attack: 0.12, curve: 1.3 })
+        .bubbles({ at: 0.9, seconds: 1, count: 12, level: 0.35, from: 160, to: 420 }).finish()),
+    // One key of a piano; different ones, but always in tune with each other.
+    piano: { count: 8, level: 0.45, make: () => {
+        const n = [60, 62, 64, 67, 69, 72, 74, 76][pianoKey++ % 8], f = note(n);
+        return new Sound(1.8).struck([1, 2, 3, 4, 5, 6].map(k => [f * k * (1 + 0.0004 * k * k), 1.7 / Math.sqrt(k), 0.7 / k ** 1.25]), { vary: 0 }).noise({ seconds: 0.02, level: 0.12, type: 'band', from: 900 }).finish();
+    } },
     // An animal that eats: crunching, and a little smack of the lips.
     munch: many(4, 0.34, () => {
         const s = new Sound(0.3);

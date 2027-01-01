@@ -30,7 +30,7 @@ for (const face of FACES) {
 // True for blocks that hide what is behind them and darken corners.
 const FULL = BLOCKS.map(b => b !== null && b.full);
 
-const padded = new Uint8Array(P * P * P);
+const padded = new Uint16Array(P * P * P);
 
 function fillPadded(world, chunk, data, y0) {
     for (let y = -1; y <= S; y++) {
@@ -98,7 +98,7 @@ function addFace(o, face, tile, x, y, z, box, uv, shade, color) {
         o.pos.push(x + px, y + py, z + pz);
         o.nor.push(face.n[0], face.n[1], face.n[2]);
         // Without its own picture part, a box shows the part of the tile it covers.
-        let s, t;
+        let s, t;                               // never into the next tile
         if (uv) {
             s = p[3] ? uv[2] : uv[0];
             t = face.n[1] ? (p[4] ? uv[3] : uv[3] - 0.125) : (p[4] ? uv[3] : uv[1]);
@@ -108,16 +108,20 @@ function addFace(o, face, tile, x, y, z, box, uv, shade, color) {
             s = face.n[0] ? (face.n[0] > 0 ? 1 - pz : pz) : (face.n[2] > 0 ? px : 1 - px);
             t = py;
         }
+        s = Math.max(0, Math.min(1, s));
+        t = Math.max(0, Math.min(1, t));
         o.uv.push(tile.u0 + (tile.u1 - tile.u0) * s, tile.v0 + (tile.v1 - tile.v0) * t);
         o.col.push(color[0] * shade, color[1] * shade, color[2] * shade);
     }
     o.idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
 }
 
-// Stairs, doors, windows, torches: everything that is not a whole cube.
-function addShape(o, block, textures, x, y, z, here, color) {
+// Stairs, doors, windows, torches, furniture: everything that is not a whole cube.
+// out: one list for each layer.
+function addShape(out, block, textures, x, y, z, here, color) {
     const nearby = (bx, by, bz) => padded[at(bx, by, bz)];
     for (const box of shapeOf(block, nearby, x, y, z)) {
+        const paint = box[6], o = out[paint?.layer || block.layer];     // furniture has a color for every box
         for (let f = 0; f < 6; f++) {
             const face = FACES[f];
             const axis = face.n.findIndex(v => v !== 0);
@@ -127,7 +131,7 @@ function addShape(o, block, textures, x, y, z, here, color) {
                 if (FULL[next] || (next === block.id && block.kind === 'window')) continue;
             }
             const shade = face.n[1] < 0 ? 0.7 : face.n[1] > 0 ? 1 : 0.92;
-            addFace(o, face, textures.uv[block.faces[f]], x, y, z, box, block.faceUV, shade, color);
+            addFace(o, face, textures.uv[paint ? paint.tile : block.faces[f]], x, y, z, box, block.faceUV, shade, paint ? paint.color : color);
         }
     }
 }
@@ -216,7 +220,7 @@ export function buildSection(world, chunk, sy, textures, deep) {
                 const o = out[block.layer];
                 const here = at(x, y, z);
                 if (block.liquid) { addLiquid(o, block, x, y, z, world, chunk.x0 + x, y0 + y, chunk.z0 + z); continue; }
-                if (block.boxes) { addShape(o, block, textures, x, y, z, here, WHITE); continue; }
+                if (block.boxes) { addShape(out, block, textures, x, y, z, here, WHITE); continue; }
                 let tinted = false;
 
                 for (let f = 0; f < 6; f++) {

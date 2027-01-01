@@ -18,6 +18,7 @@ export const GRAVITY = 30;
 
 export const PLAYER = {
     eyeHeight: 1.75,
+    sitHeight: 1.05,                   // the same when you sit on something
     height: 1.85,
     radius: 0.3,
     walkSpeed: 7.5,

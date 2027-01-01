@@ -3,7 +3,7 @@ import { TILES, LAYERS } from './blocks.js';
 const TILE = 64;
 const COLUMNS = 16;
 const names = Object.keys(TILES);
-const ROWS = 8;                         // powers of two: smaller versions then never mix two tiles
+const ROWS = 16;                        // powers of two: smaller versions then never mix two tiles
 if (names.length > COLUMNS * ROWS) throw new Error('The texture sheet is full');
 
 function speckle(ctx, count, colors, min = 2, max = 6, y1 = TILE) {
@@ -98,17 +98,18 @@ const FACES = {
     panda:   [['#F6F3EC', [[0, 1, 8, 7]]], ['#26242A', [[0, 0, 2, 2], [6, 0, 2, 2], [1, 3, 2, 2], [5, 3, 2, 2]]], ['#FFFFFF', [[2, 3, 1, 1], [5, 3, 1, 1]]], ['#111111', [[3, 5, 2, 1], [3, 7, 2, 1]]]],
     monkey:  [['#7A4E2D', [[1, 0, 6, 8]]], ['#E8BE92', [[0, 2, 1, 3], [7, 2, 1, 3], [2, 2, 4, 2], [1, 4, 6, 3]]], ['#111111', [[2, 3, 1, 1], [5, 3, 1, 1], [3, 6, 2, 1]]], ['#B9825A', [[3, 4, 2, 1]]]]
 };
-function drawArt(ctx, art) {
+function drawArt(ctx, art, grid = 8) {
+    const n = TILE / grid;
     for (const [color, parts] of art) {
         ctx.fillStyle = color;
-        for (const [x, y, w, h] of parts) ctx.fillRect(x * 8, y * 8, w * 8, h * 8);
+        for (const [x, y, w, h] of parts) ctx.fillRect(x * n, y * n, w * n, h * n);
     }
 }
 
 function drawTile(ctx, tile) {
     if (tile.plant) { drawPlant(ctx, tile); return; }
     if (tile.animal) { drawArt(ctx, FACES[tile.animal]); return; }
-    if (tile.art) { drawArt(ctx, tile.art); return; }
+    if (tile.art) { drawArt(ctx, tile.art, tile.grid); return; }
     const { color, style } = tile;
     const size = TILE;
     if (style === 'ladder' || style === 'torch' || style === 'door') { drawCutout(ctx, tile); return; }
@@ -117,7 +118,54 @@ function drawTile(ctx, tile) {
     ctx.fillRect(0, 0, size, size);
     ctx.globalAlpha = 1;
 
-    if (style === 'grass') {
+    if (style === 'plain') {
+        speckle(ctx, 30, ['rgba(0,0,0,0.035)'], 4, 14);
+    } else if (style === 'timber') {
+        // The grain of smooth wood: long soft lines.
+        for (let y = 0; y < 64; y += 4) {
+            ctx.fillStyle = `rgba(60,30,0,${[0.03, 0.1, 0.05, 0.14][(y / 4 * 7) % 4]})`;
+            ctx.fillRect(0, y, 64, 2);
+            ctx.fillRect((y * 11) % 48, y + 2, 16, 2);
+        }
+    } else if (style === 'cloth') {
+        ctx.fillStyle = 'rgba(0,0,0,0.05)';
+        for (let i = 0; i < 64; i += 4) { ctx.fillRect(i, 0, 2, 64); ctx.fillRect(0, i, 64, 2); }
+    } else if (style === 'rug') {
+        ctx.fillStyle = 'rgba(0,0,0,0.05)';
+        for (let i = 0; i < 64; i += 4) ctx.fillRect(0, i, 64, 2);
+        for (const [edge, shade] of [[4, 'rgba(255,255,255,0.75)'], [8, 'rgba(0,0,0,0.25)']]) {
+            ctx.strokeStyle = shade;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(edge, edge, 64 - edge * 2, 64 - edge * 2);
+        }
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        for (const [x, y, w, h] of [[28, 20, 8, 24], [20, 28, 24, 8]]) ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(28, 28, 8, 8);
+    } else if (style === 'wallpaper') {
+        ctx.fillStyle = 'rgba(255,255,255,0.13)';
+        for (let x = 0; x < 64; x += 16) ctx.fillRect(x, 0, 8, 64);
+        ctx.fillStyle = tile.print;
+        for (const [x, y] of [[10, 8], [42, 8], [26, 24], [58, 24], [10, 40], [42, 40], [26, 56], [58, 56]]) {
+            ctx.fillRect(x, y - 4, 2, 10);
+            ctx.fillRect(x - 4, y, 10, 2);
+        }
+    } else if (style === 'parquet') {
+        for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) for (let i = 0; i < 4; i++) {
+            const across = (x + y) % 2, [px, py, w, h] = across ? [x * 32, y * 32 + i * 8, 32, 8] : [x * 32 + i * 8, y * 32, 8, 32];
+            ctx.fillStyle = ['rgba(255,220,160,0.18)', 'rgba(60,30,0,0.12)', 'rgba(255,220,160,0.07)', 'rgba(60,30,0,0.05)'][(i + x + y * 2) % 4];
+            ctx.fillRect(px, py, w, h);
+            ctx.fillStyle = 'rgba(60,30,0,0.4)';
+            if (across) ctx.fillRect(px, py + 7, w, 1); else ctx.fillRect(px + 7, py, 1, h);
+        }
+    } else if (style === 'tiles') {
+        ctx.fillStyle = tile.print;
+        ctx.fillRect(0, 0, 32, 32); ctx.fillRect(32, 32, 32, 32);
+        ctx.fillStyle = 'rgba(255,255,255,0.3)';
+        for (const [x, y] of [[0, 0], [32, 0], [0, 32], [32, 32]]) { ctx.fillRect(x + 2, y + 2, 26, 2); ctx.fillRect(x + 2, y + 2, 2, 26); }
+        ctx.fillStyle = 'rgba(0,0,0,0.25)';
+        for (const at of [30, 62]) { ctx.fillRect(at, 0, 2, 64); ctx.fillRect(0, at, 64, 2); }
+    } else if (style === 'grass') {
         speckle(ctx, 130, tile.shades || ['rgba(255,255,170,0.13)', 'rgba(20,80,20,0.16)', 'rgba(140,220,90,0.18)'], 2, 7);
         speckle(ctx, 50, tile.shades || ['rgba(20,70,20,0.28)', 'rgba(190,240,120,0.3)'], 2, 4);
     } else if (style === 'grass_side') {

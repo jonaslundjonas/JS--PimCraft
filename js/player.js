@@ -31,12 +31,15 @@ export class Player {
         this.onMove = () => {};                 // ('jump' | 'land' | 'bounce' | 'step')
         this.walked = 0;
         this.swimming = false;
+        this.seat = null;                       // where you sit, and where you stood before
         this.againstWall = false;
     }
 
     get eye() {
-        return new THREE.Vector3(this.pos.x, this.pos.y + PLAYER.eyeHeight, this.pos.z);
+        return new THREE.Vector3(this.pos.x, this.pos.y + this.eyeHeight, this.pos.z);
     }
+
+    get eyeHeight() { return this.seat ? PLAYER.sitHeight : PLAYER.eyeHeight; }
 
     // With your head below the surface.
     get underwater() {
@@ -49,6 +52,41 @@ export class Player {
             new THREE.Euler(this.pitchObject.rotation.x, this.yawObject.rotation.y, 0, 'YXZ'));
     }
 
+    // --- Sitting: until you move, jump, fly or get hurt ---
+    // yaw: the way the chair is facing.
+    sit(x, y, z, yaw) {
+        this.seat = { from: this.seat ? this.seat.from : this.pos.clone() };
+        this.pos.set(x, y, z);
+        this.velocity.set(0, 0, 0);
+        this.setLook(yaw, 0);
+        this.onGround = true;
+        this.stepOffset = 0;
+        this.syncCamera();
+    }
+
+    stand() {
+        if (!this.seat) return;
+        const { from } = this.seat;
+        this.seat = null;
+        const { x, y, z } = this.pos;
+        this.pos.copy(from);
+        // Somebody built there: on top of the chair then.
+        if (boxHitsWorld(this.world, from.x, from.y + 0.01, from.z, PLAYER.radius, PLAYER.height)) {
+            this.pos.set(x, Math.floor(y) + 1, z);
+            this.unstick();
+        }
+        this.syncCamera();
+    }
+
+    // Chair gone, hurt, or on your feet again?
+    keepSeat(input) {
+        if (!this.seat) return false;
+        const { x, y, z } = this.pos, chair = BLOCKS[this.world.get(Math.floor(x), Math.floor(y), Math.floor(z))];
+        const up = Math.hypot(input.forward, input.right) > 0.3 || input.jump || this.flying || this.pulled || !chair?.seat || this.velocity.lengthSq() > 0.01;
+        if (up) this.stand();
+        return !up;
+    }
+
     // --- Placement ---
     respawn() {
         this.pos.copy(this.world.findSpawn());
@@ -58,6 +96,7 @@ export class Player {
     }
 
     reset() {
+        this.seat = null;
         this.setFlying(false);
         this.health = PLAYER.maxHealth;
         this.hurtTimer = 0;
@@ -137,6 +176,7 @@ export class Player {
         this.setLook(this.yawObject.rotation.y - input.lookX, this.pitchObject.rotation.x - input.lookY);
         input.lookX = input.lookY = 0;
 
+        if (this.keepSeat(input)) { this.burn(dt); this.syncCamera(); return; }
         let forward = input.forward, right = input.right;
         const len = Math.hypot(forward, right);
         if (len > 1) { forward /= len; right /= len; }     // a stick pushed halfway walks slowly

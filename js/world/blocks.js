@@ -2,6 +2,7 @@
 // and saves follow. Shapes with several positions (doors, stairs) are made below.
 
 import { FOODS } from './food.js';
+import { PICTURES, TABS_OF, addFurniture } from './furniture.js';
 
 export const TILES = {
     grass_top:   { color: '#63AD52', style: 'grass' },
@@ -93,6 +94,20 @@ export const TILES = {
     terracotta_light: { color: '#D09A6A', style: 'clay' },
     terracotta_dark:  { color: '#6E3A2A', style: 'clay' },
     fence_white: { color: '#F2EFE6', style: 'planks' },
+    // Furniture: plain surfaces that get their color from the model.
+    plain:       { color: '#FFFFFF', style: 'plain' },
+    timber:      { color: '#FFFFFF', style: 'timber' },
+    cloth:       { color: '#FFFFFF', style: 'cloth' },
+    rug:         { color: '#FFFFFF', style: 'rug' },
+    glow_warm:   { color: '#FFE3A8', style: 'plain' },
+    glow_hot:    { color: '#FF5A1E', style: 'plain' },
+    wallpaper_blue:  { color: '#8FB4DC', style: 'wallpaper', print: '#DCE9F7' },
+    wallpaper_rose:  { color: '#E8A9B4', style: 'wallpaper', print: '#FBE4E8' },
+    wallpaper_green: { color: '#9CC49A', style: 'wallpaper', print: '#E6F3DF' },
+    wallpaper_cream: { color: '#EAD9B5', style: 'wallpaper', print: '#C9A56A' },
+    parquet:     { color: '#B9824A', style: 'parquet' },
+    floor_tiles: { color: '#F4F6F8', style: 'tiles', print: '#39424E' },
+    bath_tiles:  { color: '#DDF0F5', style: 'tiles', print: '#8CC7DB' },
     water_spring:{ color: '#85868C', style: 'spring', liquid: ['#2F7FE0', '#9CCBFF'] },
     lava_spring: { color: '#45464E', style: 'spring', liquid: ['#FF5A00', '#FFD24A'] },
     egg_cow:     { animal: 'cow' },
@@ -120,10 +135,14 @@ export const TILES = {
 };
 
 for (const [name, { art }] of Object.entries(FOODS)) TILES[`food_${name}`] = { art };
+for (const [name, art] of Object.entries(PICTURES)) TILES[name] = { art, grid: 16 };
+
+function NICE(name) { const s = name.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); }
 
 // The tabs of the inventory, after Tools. category is the cat number used below.
 export const TABS = [
     { title: 'Animals', category: 6 }, { title: 'Food', category: 9 }, { title: 'Building', category: 0 }, { title: 'House', category: 1 },
+    { title: 'Living room', category: TABS_OF.sit }, { title: 'Bedroom', category: TABS_OF.sleep }, { title: 'Kitchen + bath', category: TABS_OF.kitchen }, { title: 'Decoration', category: TABS_OF.decor },
     { title: 'Fences', category: 8 }, { title: 'Water + lava', category: 7 }, { title: 'Light', category: 3 },
     { title: 'TNT', category: 5 }, { title: 'Nature', category: 2 }, { title: 'Colors', category: 4 }
 ];
@@ -184,6 +203,10 @@ const ITEMS = [
     { name: 'hay', cat: 2, tiles: { top: 'hay_top', side: 'hay', bottom: 'hay_top' } },
     { name: 'pumpkin', cat: 3, label: 'Pumpkin lantern', layer: 'glow', light: 0xFFA040, tiles: { top: 'pumpkin', side: 'pumpkin_face', bottom: 'pumpkin' } },
     { name: 'roof', cat: 1, label: 'Roof tiles' },
+    ...['wallpaper_blue', 'wallpaper_rose', 'wallpaper_green', 'wallpaper_cream'].map(name => ({ name, cat: 1, label: `${NICE(name.slice(10))} wallpaper` })),
+    { name: 'parquet', cat: 1, label: 'Parquet floor' },
+    { name: 'floor_tiles', cat: 1, label: 'Checkered floor' },
+    { name: 'bath_tiles', cat: 1, label: 'Bathroom tiles' },
     { name: 'lamp', cat: 3, layer: 'glow', light: 0xFFF0C8 },
     { name: 'leaves_birch', cat: 2, label: 'Birch leaves', leafy: true },
     { name: 'leaves_spruce', cat: 2, label: 'Spruce leaves', leafy: true },
@@ -209,10 +232,10 @@ export const LAYERS = ['opaque', 'glass', 'glow', 'cutout', 'liquid', 'lava'];
 export const BLOCKS = [null];
 export const ID = { air: AIR };
 
-const NICE = name => { const s = name.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); };
 
 // Which sounds a block makes.
-function materialOf({ name, tiles, layer = 'opaque', log, leafy, soft, liquid }) {
+function materialOf({ name, tiles, layer = 'opaque', log, leafy, soft, liquid, sound }) {
+    if (sound) return sound;
     const what = typeof tiles === 'string' ? tiles : name;
     if (liquid || /^(egg|food)_/.test(name)) return null;
     if (/^snow/.test(what)) return 'snow';
@@ -220,13 +243,13 @@ function materialOf({ name, tiles, layer = 'opaque', log, leafy, soft, liquid })
     if (soft) return 'sand';
     if (leafy || what === 'hay') return 'leaf';
     if (name === 'jelly') return 'jelly';
-    if (log || /planks|door|ladder|torch|fence_white|bookshelf|tnt|pumpkin/.test(what)) return 'wood';
+    if (log || /planks|door|ladder|torch|parquet|fence_white|bookshelf|tnt|pumpkin/.test(what)) return 'wood';
     if (/^(gold|iron|diamond)$/.test(what)) return 'metal';
     return layer === 'glass' || layer === 'glow' ? 'glass' : 'stone';
 }
 
 function add(def) {
-    if (BLOCKS.length > 255) throw new Error('Too many blocks: ids are stored in one byte');
+    if (BLOCKS.length > 65535) throw new Error('Too many blocks: ids are stored in two bytes');
     const t = def.tiles || def.name;
     const top = t.top || t, side = t.side || t, bottom = t.bottom || t;
     for (const tile of [top, side, bottom]) if (!TILES[tile]) throw new Error(`No tile ${tile} for ${def.name}`);
@@ -241,8 +264,9 @@ function add(def) {
         layer,
         material: materialOf(def),                  // for the sounds; null makes none
         faces: [side, side, top, bottom, side, side],   // +x -x +y -y +z -z
-        color: TILES[def.name === 'grass' || def.name === 'snow_grass' ? top : side].color || '#ffffff',
+        color: def.hex !== undefined ? `#${def.hex.toString(16).padStart(6, '0')}` : TILES[def.name === 'grass' || def.name === 'snow_grass' ? top : side].color || '#ffffff',
         light: def.light || 0,
+        shine: def.shine || 1,                      // how strong the light is; 1 for glowstone
         blast: def.blast || 0,
         boxes,                                      // null for a whole cube
         faceUV: def.faceUV || null,
@@ -261,6 +285,12 @@ function add(def) {
         spring: def.spring || null,                 // the liquid that keeps pouring out
         animal: def.animal || null,                 // not a block: puts an animal in the world
         food: def.food || null,                     // not a block: something for the animals to eat
+        furniture: def.furniture || null,           // see furniture.js
+        shapes: def.shapes || null, joins: def.joins || null,
+        walls: def.walls || null,                   // what you bump into, when that is simpler than what you see
+        pair: def.pair || null,                     // the other half: { step, name, first }
+        swap: def.swap || null,                     // what it becomes when you switch it on or off
+        use: def.use || null, seat: def.seat || 0,
         connects: !!def.connects,                   // a fence: its shape depends on the neighbours
         tall: !!def.tall,                           // too high to step or hop over
         flatIcon: def.flatIcon || null
@@ -361,14 +391,24 @@ function fenceMask(get, x, y, z) {
     return mask;
 }
 
-// The boxes you see and can point at; get(x, y, z) gives a block id.
+// Which neighbours are the same? A row only looks left and right.
+function joinMask(block, get, x, y, z) {
+    const same = dir => BLOCKS[get(x + DIRECTIONS[dir % 4][0], y, z + DIRECTIONS[dir % 4][2])]?.item === block.item;
+    const alike = dir => get(x + DIRECTIONS[dir % 4][0], y, z + DIRECTIONS[dir % 4][2]) === block.id;
+    if (block.joins === 'row') return alike(block.dir + 3) + alike(block.dir + 1) * 2;
+    return same(0) + same(1) * 2 + same(2) * 4 + same(3) * 8;
+}
+
+// The boxes you see; get(x, y, z) gives a block id.
 export function shapeOf(block, get, x, y, z) {
+    if (block.shapes) return block.shapes[joinMask(block, get, x, y, z)];
     if (!block.connects) return block.boxes;
     return (block.name === 'wall_cobble' ? WALL_SHAPES : FENCE_SHAPES)[fenceMask(get, x, y, z)];
 }
 const GATE_WALLS = [[[0, 0, 0.4, 1, 1.5, 0.6]], [[0.4, 0, 0, 0.6, 1.5, 1]]];
 // The boxes you bump into: fences count as one and a half blocks high.
 export function wallsOf(block, get, x, y, z) {
+    if (block.walls) return block.walls;
     if (block.connects) return FENCE_WALLS[fenceMask(get, x, y, z)];
     return block.kind === 'gate' ? GATE_WALLS[block.dir] : block.boxes;
 }
@@ -382,6 +422,10 @@ for (const animal of ['cow', 'pig', 'sheep', 'chicken', 'rabbit', 'llama', 'frog
 for (const [food, { label }] of Object.entries(FOODS)) {
     add({ name: `food_${food}`, label, cat: 9, kind: 'food', food, solid: false, layer: 'cutout', flatIcon: [`food_${food}`] });
 }
+
+addFurniture(add);
+// The boxes you can point at: chairs and the like have no holes between the legs.
+export const aimOf = (block, get, x, y, z) => block.walls || shapeOf(block, get, x, y, z);
 
 // Liquids: a source never runs dry; flows get lower the further they run.
 // levels: how far it runs. look: how far it searches for an edge to run to.

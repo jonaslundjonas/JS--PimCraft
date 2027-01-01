@@ -50,6 +50,7 @@ export function plan(world, item, hit, yaw) {
             id = near ? near.id : named('window', look % 2);
             break;
         }
+        case 'furniture': return furnish(world, item, { x, y, z }, hit, wall, look);
         case 'door': {
             if (!free(world, x, y + 1, z)) return 'A DOOR NEEDS TWO BLOCKS OF HEIGHT';
             const below = world.get(x, y - 1, z);
@@ -58,6 +59,42 @@ export function plan(world, item, hit, yaw) {
         }
     }
     return [{ x, y, z, id }];
+}
+
+// Furniture: some of it needs a wall, a ceiling or a flat top, and big pieces take two blocks.
+function furnish(world, item, { x, y, z }, hit, wall, look) {
+    const { on, turns } = item.furniture;
+    const [, ny] = hit.normal;
+    let dir = turns === false ? 0 : look;
+    if (on === 'wall') {
+        if (wall < 0 || !isFull(world, hit.x, hit.y, hit.z)) return 'HANG IT ON A WALL';
+        dir = wall;
+    } else if (on === 'window' && wall >= 0) dir = wall;
+    else if (on === 'ceiling' && (ny >= 0 || !isFull(world, hit.x, hit.y, hit.z))) return 'HANG IT FROM THE CEILING';
+    else if (on === 'top' && !flatTop(world, x, y - 1, z)) return 'IT NEEDS A FLAT TOP TO STAND ON';
+    const block = BLOCKS[named(item.name, dir)], cells = [{ x, y, z, id: block.id }];
+    if (block.pair) {
+        const [dx, dy, dz] = block.pair.step;
+        if (!free(world, x + dx, y + dy, z + dz)) return dy ? 'IT NEEDS TWO BLOCKS OF HEIGHT' : 'IT NEEDS TWO BLOCKS OF ROOM';
+        cells.push({ x: x + dx, y: y + dy, z: z + dz, id: ID[block.pair.name] });
+    }
+    return cells;
+}
+
+function flatTop(world, x, y, z) {
+    const id = world.get(x, y, z);
+    if (id === AIR || !BLOCKS[id].solid) return false;
+    const walls = BLOCKS[id].walls || BLOCKS[id].boxes;
+    return !walls || walls.some(b => b[4] > 0.98 && b[3] - b[0] > 0.5 && b[5] - b[2] > 0.5);
+}
+
+// Both halves of something switched on or off, or an empty list.
+export function switched({ x, y, z, id }) {
+    const { swap, pair } = BLOCKS[id];
+    if (!swap) return [];
+    const cells = [{ x, y, z, id: ID[swap] }];
+    if (pair) cells.push({ x: x + pair.step[0], y: y + pair.step[1], z: z + pair.step[2], id: ID[BLOCKS[ID[swap]].pair.name] });
+    return cells;
 }
 
 function doorId(dir, upper, open) {
@@ -77,7 +114,17 @@ export function toggled({ x, y, z, id }) {
 export function alsoRemoved(world, x, y, z, id) {
     const list = [];
     const block = BLOCKS[id];
-    if (block.kind === 'door') list.push([x, block.upper ? y - 1 : y + 1, z]);
+    if (block.pair) {
+        const [dx, dy, dz] = block.pair.step;
+        if (world.get(x + dx, y + dy, z + dz) === ID[block.pair.name]) list.push([x + dx, y + dy, z + dz], ...hanging(world, x + dx, y + dy, z + dz));
+    }
+    return [...list, ...hanging(world, x, y, z, block)];
+}
+
+// What stands or hangs on a block.
+function hanging(world, x, y, z, block = null) {
+    const list = [];
+    if (block?.kind === 'door') list.push([x, block.upper ? y - 1 : y + 1, z]);
     for (const [dx, dy, dz] of [[0, 1, 0], [0, -1, 0], ...DIRECTIONS]) {
         const other = BLOCKS[world.get(x + dx, y + dy, z + dz)];
         const s = other && other.support;

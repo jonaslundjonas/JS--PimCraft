@@ -4,7 +4,7 @@ import { BIOMES } from './world/terrain.js';
 import { SEASONS, SEASON_NAMES } from './world/seasons.js';
 import { Weather } from './weather.js';
 import { Birds } from './birds.js';
-import { alsoRemoved, plan, toggled } from './world/placing.js';
+import { alsoRemoved, plan, switched, toggled } from './world/placing.js';
 import { Liquids } from './world/liquids.js';
 import { bodyInBlock } from './world/physics.js';
 import { animateLiquids, createBlockTextures } from './world/textures.js';
@@ -37,6 +37,7 @@ import { createSave, downloadSave, readSave } from './save.js';
 const KEPT = 'pimcraft-world';             // where a phone keeps the world you are in
 const VIEW = 75;                          // degrees up and down
 const LIGHTER_REACH = 45;
+const MORNING = 0.03;                     // just after sunrise
 const FIGHTS = ['one', 'tree', 'soft', 'wide'];    // tools that also hit creatures
 const IN_WATER = ['fish', 'turtle'];      // animals you can put straight into water
 
@@ -409,6 +410,7 @@ class Game {
     // animals: the ones you placed, which also stay unless told otherwise.
     restart(saved = null, animals = this.mobs.describePlaced()) {
         this.dead = false;
+        this.wake();
         this.titleHeight = null;
         this.mobs.clear();
         this.particles.clear();
@@ -761,7 +763,7 @@ class Game {
     // The wand puts a new layer of the same block on top of a surface, up to 5 by 5.
     extend(hit) {
         const block = BLOCKS[hit.id];
-        if (block.kind === 'door' || block.support) { this.hud.toast('THE WAND NEEDS A PLAIN BLOCK'); return; }
+        if (block.kind === 'door' || block.furniture || block.support) { this.hud.toast('THE WAND NEEDS A PLAIN BLOCK'); return; }
         const cells = this.surface(hit, 2)
             .map(([x, y, z]) => ({ x: x + hit.normal[0], y: y + hit.normal[1], z: z + hit.normal[2], id: hit.id }))
             .filter(c => {
@@ -838,6 +840,9 @@ class Game {
         this.placeCooldown = ACTION_DELAY;
         const { animal, food } = this.toolbar.block;
         if (food && this.feed(food)) return;
+        const thing = this.world.raycast(this.player.eye, this.player.lookDirection, this.reach);
+        // Shift: build against it instead.
+        if (thing && BLOCKS[thing.id].use && !this.input.sprint) { this.useFurniture(thing); return; }
         const hit = this.world.raycast(this.player.eye, this.player.lookDirection, this.reach, IN_WATER.includes(animal));
         if (!hit) return;
         if (animal) { this.placeAnimal(animal, hit); return; }
@@ -868,7 +873,7 @@ class Game {
             if (answer) this.hud.toast(answer);
             return true;
         }
-        if (block && ['door', 'gate'].includes(BLOCKS[block.id].kind)) return false;
+        if (block && (BLOCKS[block.id].use || ['door', 'gate'].includes(BLOCKS[block.id].kind))) return false;
         const hit = this.world.raycast(eye, look, this.reach, true);
         if (!hit) return true;
         const { point: p, normal: n } = hit;
@@ -878,6 +883,66 @@ class Game {
     }
 
     showBlock(block) { this.hud.showName(block.label, block.food ? eatersOf(block.food) : ''); }
+
+    // Right click on a chair, bed, lamp and so on.
+    useFurniture(hit) {
+        const { x, y, z, id, point } = hit, block = BLOCKS[id], { player, audio, hud } = this;
+        const at = new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5);
+        this.placeCooldown = 0.4;
+        if (block.use === 'switch') {
+            for (const cell of switched(hit)) this.world.set(cell.x, cell.y, cell.z, cell.id);
+            audio.play('switch', at);
+        } else if (block.use === 'sit') {
+            if (player.flying) { hud.toast('LAND FIRST, THEN SIT DOWN'); return; }
+            const front = [Math.PI, Math.PI / 2, 0, -Math.PI / 2];      // the way each chair faces
+            player.sit(x + 0.5, y + block.seat, z + 0.5, block.furniture.turns === false ? player.yawObject.rotation.y : front[block.dir]);
+            audio.play('place', at, 'grass', 0.6);
+            hud.toast('MOVE TO STAND UP');
+        } else if (block.use === 'sleep') this.sleep();
+        else if (block.use === 'water') {
+            audio.play('splash', at, null, 0.5);
+            this.particles.burst(point, 0x9CCBFF);
+        } else if (block.use === 'flush') audio.play('flush', at);
+        else if (block.use === 'piano') {
+            this.placeCooldown = 0.16;
+            audio.play('piano', at);
+        } else if (block.use === 'radio') {
+            if (!audio.music) audio.toggleMusic(); else audio.nextTrack();
+            hud.toast(`MUSIC: ${audio.trackLabel.toUpperCase()}`);
+        } else if (block.use === 'clock') {
+            // Sunrise is at 6, sunset at 20 past 8 in the evening.
+            const minutes = Math.floor((this.sky.clock * 24 + 6) % 24 * 60);
+            hud.toast(`IT IS ${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`);
+        }
+    }
+
+    // A bed takes you to the next morning.
+    sleep() {
+        if (this.asleep) return;
+        const { player, sky, hud, mobs } = this;
+        if (sky.night < 0.35) { hud.toast('YOU CAN SLEEP WHEN IT GETS DARK'); return; }
+        if (mobs.list.some(m => !m.friendly && !m.bubble && m.distanceTo(player.pos) < 10)) { hud.toast('NOT NOW: ENEMIES ARE NEAR'); return; }
+        this.asleep = 1.6;
+        document.body.classList.add('asleep');
+    }
+
+    // The screen goes dark, the night passes, and it is light again.
+    dream(dt) {
+        if (!this.asleep) return;
+        const before = this.asleep;
+        this.asleep = Math.max(0, before - dt);
+        if (before > 0.6 && this.asleep <= 0.6) {
+            this.sky.clock = MORNING;
+            if (this.player.health < PLAYER.maxHealth) this.player.fill();
+            document.body.classList.remove('asleep');
+            this.hud.toast('GOOD MORNING!');
+        }
+    }
+
+    wake() {
+        this.asleep = 0;
+        document.body.classList.remove('asleep');
+    }
 
     placeAnimal(name, hit) {
         this.placeCooldown = 0.4;
@@ -963,6 +1028,7 @@ class Game {
     update(dt) {
         this.time += dt;
         this.useCooldown -= dt;
+        this.dream(dt);
         this.placeCooldown -= dt;
         const { input, player } = this;
         const using = input.takeUse();
