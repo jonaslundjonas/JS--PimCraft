@@ -166,6 +166,12 @@ export const SOUNDS = {
         [72, 76, 79].forEach((n, i) => chime(s, n, 0.26 + i * 0.06, 0.34));
         return s.finish();
     }),
+    // An animal that eats: crunching, and a little smack of the lips.
+    munch: many(4, 0.34, () => {
+        const s = new Sound(0.3);
+        for (const at of [0, rnd(0.09, 0.13)]) s.noise({ at, seconds: rnd(0.06, 0.09), level: 1, type: 'band', from: rnd(1900, 2900), to: 800, grain: 0.1, curve: 1 }).tone({ at, seconds: 0.05, level: 0.35, pitch: [rnd(150, 200), 105] });
+        return s.finish();
+    }),
     boost: many(1, 0.55, () => {
         const s = new Sound(1.3);
         [67, 71, 74, 79, 83].forEach((n, i) => chime(s, n, i * 0.06, 0.4, 0.8));

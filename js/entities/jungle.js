@@ -110,6 +110,10 @@ export class Monkey extends Animal {
 
     think(dt) {
         this.rest -= dt;
+        if (this.meal) {                        // food is better than climbing
+            this.climbing = 0;
+            this.giveUp(4);
+        }
         if (this.climbing > 0) { this.climb(dt); return; }
         const hurry = this.panic > 0;
         // Walks straight to a tree it can see when it feels like it.

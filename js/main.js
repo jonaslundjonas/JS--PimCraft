@@ -23,6 +23,8 @@ import { Sky } from './sky.js';
 import { Tnt } from './tnt.js';
 import { History } from './history.js';
 import { Hook } from './hook.js';
+import { Feeding } from './feeding.js';
+import { eatersOf } from './world/food.js';
 import { Bubbles } from './bubbles.js';
 import { Fireworks, Sparks } from './fireworks.js';
 import { Quality } from './quality.js';
@@ -76,6 +78,7 @@ class Game {
         this.mobs.sparks = this.flames;
         this.fireworks = new Fireworks(this.world, this.sparks);
         this.bubbles = new Bubbles(this.scene, this.world, this.mobs);
+        this.feeding = new Feeding(this.scene, this.world, this.mobs, this.birds, this.particles);
         this.bucket = null;             // what is in it: 'water', 'lava' or nothing
         this.hud = new Hud();
         this.audio = new Audio();
@@ -99,7 +102,7 @@ class Game {
         this.inventory = new Inventory(textures, {
             onTake: block => {
                 this.toolbar.take(block.name);
-                this.hud.showName(block.label);
+                this.showBlock(block);
             },
             onTool: index => {
                 this.weapons.select(index);
@@ -205,7 +208,7 @@ class Game {
         };
         input.onFly = () => player.setFlying(!player.flying);
         const nameBlock = () => {
-            hud.showName(toolbar.block.label);
+            this.showBlock(toolbar.block);
             audio.play('select');
         };
         toolbar.onTap = i => { toolbar.select(i); nameBlock(); };
@@ -268,8 +271,9 @@ class Game {
         this.birds.onHit = bird => audio.play('squawk', bird.pos);
         this.birds.onFallen = ({ pos }) => {
             this.particles.burst(pos, 0xffffff);
-            this.powerups.drop('drumstick', pos.x, pos.y, pos.z);
+            this.powerups.drop('drumstick', pos.x, pos.y, pos.z, 60);
         };
+        this.feeding.onBite = at => audio.play('munch', at);
         this.bubbles.onPop = (point, size) => this.popAt(point, size);
         this.bubbles.onCatch = point => audio.play('caught', point);
         mobs.onPopped = bubble => this.bubbles.burst(bubble);
@@ -328,6 +332,7 @@ class Game {
     }
 
     applyMode() {
+        this.feeding.clear();
         this.player.safe = this.build;
         this.menu.setMode(this.build);
         this.hud.setMode(this.build);
@@ -412,6 +417,7 @@ class Game {
         this.hook.release();
         this.fireworks.clear();
         this.bubbles.clear();
+        this.feeding.clear();
         this.sparks.clear();
         this.flames.clear();
         this.history.clear();
@@ -756,7 +762,7 @@ class Game {
     // The roller turns up to 3 by 3 blocks into the one you hold.
     paint(hit) {
         const to = this.toolbar.block, from = BLOCKS[hit.id];
-        if (to.boxes || to.liquid || from.boxes) { this.hud.toast('THE ROLLER ONLY WORKS WITH WHOLE BLOCKS'); return; }
+        if (to.boxes || to.liquid || to.animal || to.food || from.boxes) { this.hud.toast('THE ROLLER ONLY WORKS WITH WHOLE BLOCKS'); return; }
         if (to.id === from.id) return;
         for (const [x, y, z] of this.surface(hit, 1)) this.world.set(x, y, z, to.id);
         this.particles.burst(hit.point, to.color);
@@ -818,7 +824,8 @@ class Game {
 
     placeBlock() {
         this.placeCooldown = ACTION_DELAY;
-        const { animal } = this.toolbar.block;
+        const { animal, food } = this.toolbar.block;
+        if (food && this.feed(food)) return;
         const hit = this.world.raycast(this.player.eye, this.player.lookDirection, this.reach, IN_WATER.includes(animal));
         if (!hit) return;
         if (animal) { this.placeAnimal(animal, hit); return; }
@@ -836,6 +843,29 @@ class Game {
         if (typeof wanted === 'string') { this.hud.toast(wanted); return; }
         this.change(wanted, this.toolbar.block.liquid ? 'splash' : 'place');
     }
+
+    // To an animal you point at, or else down on the ground or the water.
+    // Returns false when there is a door or gate to open instead.
+    feed(food) {
+        const { eye, lookDirection: look } = this.player;
+        const block = this.world.raycast(eye, look, this.reach);
+        const target = this.mobs.raycast(eye, look, block ? block.distance : this.reach);
+        this.placeCooldown = 0.4;
+        if (target && this.mobs.nameOf(target.mob)) {
+            const answer = this.feeding.give(target.mob, food);
+            if (answer) this.hud.toast(answer);
+            return true;
+        }
+        if (block && ['door', 'gate'].includes(BLOCKS[block.id].kind)) return false;
+        const hit = this.world.raycast(eye, look, this.reach, true);
+        if (!hit) return true;
+        const { point: p, normal: n } = hit;
+        this.feeding.put(food, p.x + n[0] * 0.25, p.y + (n[1] < 0 ? -0.3 : 0.02), p.z + n[2] * 0.25);
+        this.audio.play(BLOCKS[hit.id].liquid ? 'splash' : 'place', p, BLOCKS[hit.id].liquid ? null : 'leaf', 0.5);
+        return true;
+    }
+
+    showBlock(block) { this.hud.showName(block.label, block.food ? eatersOf(block.food) : ''); }
 
     placeAnimal(name, hit) {
         this.placeCooldown = 0.4;
@@ -942,6 +972,7 @@ class Game {
         this.particles.update(dt);
         this.fireworks.update(dt);
         this.bubbles.update(dt);
+        this.feeding.update(dt);
         this.sparks.update(dt);
         this.flames.update(dt);
         const speed = player.onGround ? Math.hypot(player.velocity.x, player.velocity.z) : 0;

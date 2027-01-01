@@ -98,8 +98,8 @@ const FACES = {
     panda:   [['#F6F3EC', [[0, 1, 8, 7]]], ['#26242A', [[0, 0, 2, 2], [6, 0, 2, 2], [1, 3, 2, 2], [5, 3, 2, 2]]], ['#FFFFFF', [[2, 3, 1, 1], [5, 3, 1, 1]]], ['#111111', [[3, 5, 2, 1], [3, 7, 2, 1]]]],
     monkey:  [['#7A4E2D', [[1, 0, 6, 8]]], ['#E8BE92', [[0, 2, 1, 3], [7, 2, 1, 3], [2, 2, 4, 2], [1, 4, 6, 3]]], ['#111111', [[2, 3, 1, 1], [5, 3, 1, 1], [3, 6, 2, 1]]], ['#B9825A', [[3, 4, 2, 1]]]]
 };
-function drawAnimal(ctx, animal) {
-    for (const [color, parts] of FACES[animal]) {
+function drawArt(ctx, art) {
+    for (const [color, parts] of art) {
         ctx.fillStyle = color;
         for (const [x, y, w, h] of parts) ctx.fillRect(x * 8, y * 8, w * 8, h * 8);
     }
@@ -107,7 +107,8 @@ function drawAnimal(ctx, animal) {
 
 function drawTile(ctx, tile) {
     if (tile.plant) { drawPlant(ctx, tile); return; }
-    if (tile.animal) { drawAnimal(ctx, tile.animal); return; }
+    if (tile.animal) { drawArt(ctx, FACES[tile.animal]); return; }
+    if (tile.art) { drawArt(ctx, tile.art); return; }
     const { color, style } = tile;
     const size = TILE;
     if (style === 'ladder' || style === 'torch' || style === 'door') { drawCutout(ctx, tile); return; }

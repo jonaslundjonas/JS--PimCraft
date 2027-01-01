@@ -77,7 +77,8 @@ export class Swimmer extends Mob {
         const p = this.pos;
         this.dryTime = 0;
         this.velocity.set(0, 0, 0);
-        const scared = this.flatDistanceTo(player.pos) < this.fleeFrom && Math.abs(player.pos.y - p.y) < 4;
+        const { meal } = this;
+        const scared = !meal && !(this.full > 0) && this.flatDistanceTo(player.pos) < this.fleeFrom && Math.abs(player.pos.y - p.y) < 4;
         this.turnTimer -= dt;
         this.lookTimer -= dt;
         if (this.turnTimer <= 0) {
@@ -86,13 +87,17 @@ export class Swimmer extends Mob {
             this.climb = this.newClimb();
             this.lookTimer = 0;
         }
+        if (meal) {
+            this.wish = Math.atan2(meal.pos.x - p.x, meal.pos.z - p.z);
+            this.climb = Math.max(-1.2, Math.min(1.2, (meal.pos.y - this.height * 0.5 - p.y) * 2));
+        }
         if (this.lookTimer <= 0) {
             this.lookTimer = 0.25;
             if (scared) this.wish = Math.atan2(p.x - player.pos.x, p.z - player.pos.z);
             this.chooseWay();
         }
 
-        const speed = this.pace = scared ? this.fleeSpeed : this.speed;
+        const speed = this.pace = this.eating ? 0 : scared ? this.fleeSpeed : this.speed * (meal ? 1.6 : 1);
         const [pushX, pushZ] = this.world.currentAt(p.x, p.y + this.height * 0.4, p.z);
         const dx = (Math.sin(this.heading) * speed + pushX * 0.6) * dt, dz = (Math.cos(this.heading) * speed + pushZ * 0.6) * dt;
         const cramped = !this.room(p.x, p.y, p.z);
@@ -155,7 +160,9 @@ export class Swimmer extends Mob {
             if (this.home) this.heading = Math.atan2(this.home[0] - this.pos.x, this.home[2] - this.pos.z);
             else this.heading += (Math.random() - 0.5) * 2;
         }
+        if (this.meal) this.heading = Math.atan2(this.meal.pos.x - this.pos.x, this.meal.pos.z - this.pos.z);
         this.crawl(dt);
+        if (this.eating) this.velocity.x = this.velocity.z = 0;
         this.velocity.y -= GRAVITY * dt;
         const moved = moveBody(this.world, this.pos, this.velocity, this.half, this.height, dt, this.stepHeight, this.onGround);
         this.onGround = moved.ground;

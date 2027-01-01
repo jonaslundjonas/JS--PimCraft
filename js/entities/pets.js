@@ -48,6 +48,15 @@ class Pet extends Animal {
         if (this.panic > 0) {
             way = this.dryWay(-dx, -dz, 1);                 // hurt by you: a few steps away, then it forgives you
             speed = 6;
+        } else if (this.meal) {                             // food first, then you
+            const fx = this.meal.pos.x - this.pos.x, fz = this.meal.pos.z - this.pos.z;
+            this.lost = 0;
+            this.still = 0;
+            if (this.eating) this.heading = Math.atan2(fx, fz);
+            else {
+                way = this.dryWay(fx, fz, 0.3);
+                speed = way ? 5 : 0;
+            }
         } else if (this.following) {
             if (distance > FAR) this.running = true;
             if (distance < NEAR) this.running = false;
@@ -70,7 +79,7 @@ class Pet extends Animal {
             this.still = 0;
         } else {
             this.velocity.x = this.velocity.z = 0;
-            this.still += dt;
+            if (!this.meal) this.still += dt;
             if (this.still > 0.4 && distance < 14) this.heading = Math.atan2(dx, dz);       // looks at you
             if (Math.random() < dt * 0.05) this.mobs.onVoice(this);
         }
@@ -111,6 +120,7 @@ class Pet extends Animal {
         });
         this.body.rotation.x = -this.tilt * this.sit;
         this.body.position.y = -this.sink * this.sit;
+        this.dip = (this.dip || 0) + ((this.eating ? 0.3 + Math.sin(performance.now() / 60) * 0.03 : 0) - (this.dip || 0)) * 0.15;     // head down to eat
     }
 }
 
@@ -134,6 +144,7 @@ export function findSpot(world, player, half, height, side = 1) {
 export class Dachshund extends Pet {
     constructor(world, x, y, z) {
         super(world, x, y, z, { name: 'dachshund', height: 0.62, hitWidth: 0.75, half: 0.24, mass: 0.8 });
+        this.mouth = 0.95;
         const [coat, tan] = pick([[0x8A4B22, 0xB87440], [0x2A211D, 0xB06A32], [0x6E3A1C, 0xA9622F]]);
         const fur = this.lambert(coat), light = this.lambert(tan), black = this.basic(0x111111), shine = this.basic(0xffffff), red = this.lambert(0xD22B2B), gold = this.lambert(0xF2B90F);
         this.tilt = 0.34;
@@ -167,7 +178,7 @@ export class Dachshund extends Pet {
         this.tail.rotation.y = Math.sin(t * (this.excited ? 17 : 5)) * (this.excited ? 0.75 : 0.25);
         this.tongue.visible = this.excited || this.moving;
         const nod = this.moving ? Math.sin(this.stride * 2) * 0.015 : 0;
-        for (const h of this.headParts) h.mesh.position.y = h.y + nod;
+        for (const h of this.headParts) h.mesh.position.y = h.y + nod - this.dip;
     }
 }
 
@@ -204,7 +215,7 @@ export class Cat extends Pet {
         const t = performance.now() / 1000;
         this.tail.rotation.z = Math.sin(t * 1.7) * 0.35;
         this.tail.rotation.x = this.moving ? -0.9 : -0.25 + Math.sin(t * 1.1) * 0.15;
-        for (const h of this.headParts) h.mesh.position.y = h.y;
+        for (const h of this.headParts) h.mesh.position.y = h.y - this.dip;
     }
 
     // Always lands on its feet.

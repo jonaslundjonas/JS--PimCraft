@@ -1,6 +1,8 @@
 // To add a block: add a tile and one entry in ITEMS. The inventory, textures
 // and saves follow. Shapes with several positions (doors, stairs) are made below.
 
+import { FOODS } from './food.js';
+
 export const TILES = {
     grass_top:   { color: '#63AD52', style: 'grass' },
     grass_side:  { color: '#6B543E', style: 'grass_side' },
@@ -117,9 +119,11 @@ export const TILES = {
     plant_shroom: { plant: 'mushroom', color: '#E8413A' }
 };
 
+for (const [name, { art }] of Object.entries(FOODS)) TILES[`food_${name}`] = { art };
+
 // The tabs of the inventory, after Tools. category is the cat number used below.
 export const TABS = [
-    { title: 'Animals', category: 6 }, { title: 'Building', category: 0 }, { title: 'House', category: 1 },
+    { title: 'Animals', category: 6 }, { title: 'Food', category: 9 }, { title: 'Building', category: 0 }, { title: 'House', category: 1 },
     { title: 'Fences', category: 8 }, { title: 'Water + lava', category: 7 }, { title: 'Light', category: 3 },
     { title: 'TNT', category: 5 }, { title: 'Nature', category: 2 }, { title: 'Colors', category: 4 }
 ];
@@ -210,7 +214,7 @@ const NICE = name => { const s = name.replace(/_/g, ' '); return s.charAt(0).toU
 // Which sounds a block makes.
 function materialOf({ name, tiles, layer = 'opaque', log, leafy, soft, liquid }) {
     const what = typeof tiles === 'string' ? tiles : name;
-    if (liquid || name.startsWith('egg_')) return null;
+    if (liquid || /^(egg|food)_/.test(name)) return null;
     if (/^snow/.test(what)) return 'snow';
     if (/^(grass|dirt)$/.test(what)) return 'grass';
     if (soft) return 'sand';
@@ -243,7 +247,7 @@ function add(def) {
         boxes,                                      // null for a whole cube
         faceUV: def.faceUV || null,
         solid: def.solid !== false,                 // you cannot walk through it
-        full: !boxes && !def.liquid && !def.animal && (layer === 'opaque' || layer === 'glow'),   // hides what is behind it
+        full: !boxes && !def.liquid && !def.animal && !def.food && (layer === 'opaque' || layer === 'glow'),   // hides what is behind it
         liquid: def.liquid || null,
         level: def.level || 0,                      // liquids: height of the flow; 0 for a source
         kind: def.kind || 'cube',
@@ -256,6 +260,7 @@ function add(def) {
         soft: !!def.soft, log: !!def.log, leafy: !!def.leafy,
         spring: def.spring || null,                 // the liquid that keeps pouring out
         animal: def.animal || null,                 // not a block: puts an animal in the world
+        food: def.food || null,                     // not a block: something for the animals to eat
         connects: !!def.connects,                   // a fence: its shape depends on the neighbours
         tall: !!def.tall,                           // too high to step or hop over
         flatIcon: def.flatIcon || null
@@ -371,6 +376,11 @@ export function wallsOf(block, get, x, y, z) {
 // Animals sit in the inventory like blocks, but come alive when placed.
 for (const animal of ['cow', 'pig', 'sheep', 'chicken', 'rabbit', 'llama', 'frog', 'fish', 'turtle', 'panda', 'monkey', 'dachshund', 'cat']) {
     add({ name: `egg_${animal}`, label: NICE(animal), cat: 6, kind: 'egg', animal, solid: false, layer: 'cutout', flatIcon: [`egg_${animal}`] });
+}
+
+// So does their food, see food.js.
+for (const [food, { label }] of Object.entries(FOODS)) {
+    add({ name: `food_${food}`, label, cat: 9, kind: 'food', food, solid: false, layer: 'cutout', flatIcon: [`food_${food}`] });
 }
 
 // Liquids: a source never runs dry; flows get lower the further they run.

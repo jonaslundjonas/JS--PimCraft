@@ -82,7 +82,9 @@ export class Birds {
             this.wings.setColorAt(i * 2 + 1, color);
         });
         this.home = new THREE.Vector3();
+        this.meal = new THREE.Vector3();
         this.root = new THREE.Object3D();
+        this.root.rotation.order = 'YXZ';
         this.limb = new THREE.Object3D();
         this.matrix = new THREE.Matrix4();
     }
@@ -122,12 +124,12 @@ export class Birds {
                 f.px + cos * b.side - sin * b.back, f.y + Math.sin(this.time * 0.8 + b.bob) * 0.7, f.pz - sin * b.side - cos * b.back);
             this.move(b, home, dt, eye);
             this.root.position.set(b.pos.x, b.pos.y + 0.15, b.pos.z);
-            this.root.rotation.set(0, b.mesh.rotation.y, b.body.rotation.z);
+            this.root.rotation.set(b.eating ? Math.abs(Math.sin(this.time * 8)) * 0.7 : 0, b.mesh.rotation.y, b.body.rotation.z);
             this.root.scale.setScalar(b.visible ? 1 : 0);
             this.root.updateMatrix();
             // Flaps for a while, then glides.
             const effort = Math.max(0, Math.sin(this.time * 0.5 + b.phase) + 0.45);
-            const flap = b.falling ? 1.1 : b.bubble ? Math.sin(this.time * 15 + b.phase) * 0.6
+            const flap = b.falling ? 1.1 : b.eating ? -1.15 : b.bubble ? Math.sin(this.time * 15 + b.phase) * 0.6
                 : Math.sin(this.time * 11 + b.phase) * 0.75 * Math.min(1, b.away ? 1 : effort) + 0.12;
             put(this.bodies, i * 2, 0, 0, 0, 0.2, 0.2, 0.62);
             put(this.bodies, i * 2 + 1, 0, 0.03, 0.38, 0.08, 0.07, 0.14);
@@ -148,6 +150,16 @@ export class Birds {
             b.away = b.visible = true;
         }
         if (b.falling) { this.fall(b, dt); return; }
+        if (b.meal) {                                   // comes down to eat; see feeding.js
+            b.away = true;
+            const { x, y, z } = b.meal.pos, far = Math.hypot(x - b.pos.x, y - b.pos.y, z - b.pos.z);
+            b.body.rotation.z = 0;
+            if (far > 0.4) {
+                b.mesh.rotation.y = Math.atan2(x - b.pos.x, z - b.pos.z);
+                b.pos.lerp(this.meal.set(x, y, z), Math.min(1, Math.min(13, 2 + far * 1.5) * dt / far));
+            }
+            return;
+        }
         const left = b.pos.distanceTo(home), step = (b.flock.speed + CATCH_UP) * dt;
         // Left behind: it flies off the same way, and joins them once it is out of sight.
         if (b.away && left > 90 && b.visible && b.pos.distanceTo(eye) < 75) {

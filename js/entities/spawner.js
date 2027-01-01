@@ -64,6 +64,9 @@ export class Mobs {
         this.newDragon();
     }
 
+    // 'cow', 'cat' and so on, or undefined for an enemy.
+    nameOf(mob) { return ANIMAL_NAME.get(mob.constructor); }
+
     get wild() { return this.list.filter(m => ANIMAL_NAME.has(m.constructor) && !m.kept); }
     get placed() { return this.list.filter(m => m.kept); }
 

@@ -45,8 +45,21 @@ export class Animal extends Mob {
         return mesh;
     }
 
+    // Food: walks straight to it, and stands still to eat. Something in the way:
+    // it goes around for a moment first.
+    seekMeal(dt) {
+        if (!this.meal || this.panic > 0) return;
+        this.planTimer = 1;
+        this.detour = Math.max(0, (this.detour || 0) - dt);
+        this.plan = this.eating ? 'graze' : 'walk';
+        if (this.eating || !this.detour) this.heading = this.wayToMeal();
+    }
+
+    wayToMeal() { return Math.atan2(this.meal.pos.x - this.pos.x, this.meal.pos.z - this.pos.z); }
+
     think(dt) {
         this.panic = Math.max(0, this.panic - dt);
+        this.seekMeal(dt);
         this.planTimer -= dt;
         if (this.planTimer <= 0) {
             this.plan = this.panic > 0 ? 'walk' : ['walk', 'walk', 'stand', 'graze'][Math.floor(Math.random() * 4)];
@@ -55,13 +68,15 @@ export class Animal extends Mob {
             if (Math.random() < 0.18) this.mobs.onVoice(this);
         }
         const walking = this.plan === 'walk';
-        const speed = walking ? this.speed * (this.panic > 0 ? 3.2 : 1) : 0;
-        if (walking && this.badAhead(Math.sin(this.heading), Math.cos(this.heading), LOOK_AHEAD + this.half)) {
+        const speed = walking ? this.speed * (this.panic > 0 ? 3.2 : this.meal ? 1.9 : 1) : 0;
+        const ahead = LOOK_AHEAD + this.half;
+        if (walking && this.badAhead(Math.sin(this.heading), Math.cos(this.heading), this.meal ? Math.min(ahead, this.flatDistanceTo(this.meal.pos)) : ahead)) {
+            this.detour = 0.7;
             this.heading += (this.turnSide ||= Math.random() < 0.5 ? 1 : -1) * dt * 7;
             this.velocity.x = this.velocity.z = 0;
         } else {
             if (Math.random() < dt) this.turnSide = 0;
-            if (this.blocked) { this.heading += (Math.random() < 0.5 ? 1 : -1) * (1 + Math.random()); this.blocked = false; }
+            if (this.blocked) { this.heading += (Math.random() < 0.5 ? 1 : -1) * (1 + Math.random()); this.blocked = false; this.detour = 0.7; }
             this.velocity.x = Math.sin(this.heading) * speed;
             this.velocity.z = Math.cos(this.heading) * speed;
         }

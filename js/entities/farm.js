@@ -1,3 +1,4 @@
+import { GRAVITY } from '../config.js';
 import { Animal } from './animal.js';
 
 const pick = list => list[Math.floor(Math.random() * list.length)];
@@ -144,8 +145,10 @@ export class Rabbit extends Animal {
         if (!this.onGround) { this.velocity.x = before.x; this.velocity.z = before.z; return; }
         this.velocity.x = this.velocity.z = 0;
         if (moving && this.jumpTimer <= 0) {
-            this.jumpTimer = this.panic > 0 ? 0.12 : 0.5 + Math.random() * 0.6;
-            this.hop(Math.sin(this.heading), Math.cos(this.heading), this.panic > 0 ? 6 : 2.6, this.leap || 6);
+            this.jumpTimer = this.panic > 0 ? 0.12 : this.meal ? 0.2 : 0.5 + Math.random() * 0.6;
+            const up = this.leap || 6, air = 2 * up / GRAVITY;
+            const speed = this.panic > 0 ? 6 : this.meal ? Math.min(4, this.flatDistanceTo(this.meal.pos) / air) : 2.6;      // not over its food
+            this.hop(Math.sin(this.heading), Math.cos(this.heading), speed, up);
         }
     }
 

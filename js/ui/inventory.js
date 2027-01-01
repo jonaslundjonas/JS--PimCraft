@@ -1,10 +1,11 @@
 import { PLACEABLE, TABS } from '../world/blocks.js';
+import { eatersOf } from '../world/food.js';
 import { WEAPONS } from '../weapons.js';
 import { drawIcon, drawToolIcon } from './icons.js';
 
 const $ = id => document.getElementById(id);
 
-// The screen with every tool, animal and block, one tab for each kind.
+// The screen with every tool, animal, food and block, one tab for each kind.
 // A tool goes in your hand; anything else goes in the current hotbar slot.
 export class Inventory {
     constructor(textures, { onTake, onTool, onClose, onSlot, onMove, isBuild }) {
@@ -84,7 +85,7 @@ export class Inventory {
         const { button, label, help, block } = this.item;
         button.classList.add('selected');
         if (this.open) button.scrollIntoView({ block: 'nearest' });
-        const note = help ? help.toLowerCase() : block && block.animal && !this.isBuild() ? 'can be placed in Build mode' : '';
+        const note = help ? help.toLowerCase() : block && block.food ? eatersOf(block.food) : block && block.animal && !this.isBuild() ? 'can be placed in Build mode' : '';
         $('inventory-name').innerText = note ? `${label}: ${note}` : label;
     }
 
