@@ -30,7 +30,7 @@ export const PLAYER = {
     maxEnergy: 150,                    // food can lift you above full health
     hurtCooldown: 1,                   // seconds of safety after a hit
     voidDamage: 20,
-    lavaDamage: 10,
+    lavaDrain: 20,                     // energy per second: about five seconds to live on Normal
     iceResponse: 1.5,                  // lower is more slippery
     speedBoost: 1.5
 };
@@ -49,6 +49,7 @@ export const DIFFICULTY = {
 };
 
 export const MOBS = {
+    lavaKills: 2.5,                    // seconds a creature lasts in lava, however strong it is
     climbJump: 8.6,                    // just enough to get up one block
     spawnMin: 28,
     spawnMax: 48,

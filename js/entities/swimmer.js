@@ -62,6 +62,7 @@ export class Swimmer extends Mob {
             this.flashTimer -= dt;
             if (this.flashTimer <= 0) this.setFlash(0x000000);
         }
+        if (!this.burn(dt)) return;
         const p = this.pos;
         if (this.world.isSolid(Math.floor(p.x), Math.floor(p.y + this.height * 0.4), Math.floor(p.z)) && this.escape()) return;
         if (this.inWater) this.swimAbout(dt, player);
@@ -163,6 +164,8 @@ export class Swimmer extends Mob {
         if (this.meal) this.heading = Math.atan2(this.meal.pos.x - this.pos.x, this.meal.pos.z - this.pos.z);
         this.crawl(dt);
         if (this.eating) this.velocity.x = this.velocity.z = 0;
+        this.keepFromLava(dt);
+        if (!this.velocity.x && !this.velocity.z && this.overLava(this.pos.x, this.pos.z)) this.heading += dt * 3;
         this.velocity.y -= GRAVITY * dt;
         const moved = moveBody(this.world, this.pos, this.velocity, this.half, this.height, dt, this.stepHeight, this.onGround);
         this.onGround = moved.ground;

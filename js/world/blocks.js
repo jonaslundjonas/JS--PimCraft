@@ -129,7 +129,7 @@ export const TABS = [
 ];
 
 // tiles: one name for all faces, or { top, side, bottom, front }.
-// Optional: light (lamp color), blast (size of the explosion), slippery, bouncy, burns, soft (a shovel digs it fast).
+// Optional: light (lamp color), blast (size of the explosion), slippery, bouncy, soft (a shovel digs it fast).
 const ITEMS = [
     // Nature
     { name: 'grass', cat: 2, soft: true, tiles: { top: 'grass_top', side: 'grass_side', bottom: 'dirt' } },
@@ -256,7 +256,7 @@ function add(def) {
         upper: !!def.upper,
         support: def.support || null,               // falls off when the block over there is gone
         climb: !!def.climb,
-        slippery: !!def.slippery, bouncy: !!def.bouncy, burns: !!def.burns,
+        slippery: !!def.slippery, bouncy: !!def.bouncy,
         soft: !!def.soft, log: !!def.log, leafy: !!def.leafy,
         spring: def.spring || null,                 // the liquid that keeps pouring out
         animal: def.animal || null,                 // not a block: puts an animal in the world
@@ -388,7 +388,7 @@ for (const [food, { label }] of Object.entries(FOODS)) {
 // endless: two sources next to each other make a third.
 export const LIQUIDS = {
     water: { levels: 7, delay: 0.2, look: 4, endless: true, layer: 'liquid', cat: 7 },
-    lava: { levels: 3, delay: 0.8, look: 2, layer: 'lava', cat: 7, light: 0xFF6A00, burns: true }
+    lava: { levels: 3, delay: 0.8, look: 2, layer: 'lava', cat: 7, light: 0xFF6A00 }
 };
 for (const [name, l] of Object.entries(LIQUIDS)) {
     for (let level = 0; level <= l.levels; level++) {

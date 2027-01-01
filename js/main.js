@@ -247,6 +247,7 @@ class Game {
         };
         player.onHealth = kind => {
             hud.setHealth(player.health);
+            if (kind === 'burn') { this.burning(); return; }
             if (kind !== 'reset') { hud.flash(kind); audio.play(kind); }
             if (kind === 'hurt') gamepad.rumble(0.7, 200);
         };
@@ -472,6 +473,17 @@ class Game {
         return true;
     }
 
+    // Every quarter of a second in lava.
+    burning() {
+        this.hud.flash('hurt');
+        if (this.time - (this.burnedAt ?? -9) < 0.7) return;
+        this.burnedAt = this.time;
+        this.hud.toast('LAVA! GET OUT!');
+        this.audio.play('hurt');
+        this.audio.play('sizzle', this.player.pos);
+        this.gamepad.rumble(0.7, 300);
+    }
+
     gameOver() {
         this.audio.play('dead');
         this.restart();
@@ -651,11 +663,11 @@ class Game {
                 const angle = i / 4 * Math.PI * 2;
                 this.powerups.drop(name, x + Math.cos(angle) * 1.5, y + 0.5, z + Math.sin(angle) * 1.5, 60);
             });
-        } else if (mob.food) {
+        } else if (mob.food && !mob.inLava) {        // nothing is left of it in lava
             this.powerups.drop(mob.food, x, y + 0.5, z, 60, mob.voice === 'fish');
         } else if (mob.pet) {
             this.hud.toast(`YOUR ${mob.voice.toUpperCase()} IS GONE`);
-        } else if (!mob.friendly && Math.random() < POWERUPS.dropChance) {
+        } else if (!mob.friendly && !mob.inLava && Math.random() < POWERUPS.dropChance) {
             this.powerups.drop(this.powerups.randomName(this.player.health), x, y + 0.5, z, 30);
         }
     }

@@ -1,6 +1,8 @@
 import { PLAYER, GRAVITY, VOID_Y } from './config.js';
 import { AIR, BLOCKS } from './world/blocks.js';
-import { boxHitsWorld, moveBody, touchesBlock } from './world/physics.js';
+import { boxHitsWorld, moveBody } from './world/physics.js';
+
+const BURN_EVERY = 0.25;                // seconds between two bits of energy
 
 export class Player {
     constructor(scene, camera, world) {
@@ -18,6 +20,7 @@ export class Player {
         this.flying = false;
         this.onGround = false;
         this.hurtTimer = 0;
+        this.burnTimer = 0;                     // until lava takes the next bit
         this.safe = false;                      // Build mode: nothing can hurt you
         this.pulled = null;                     // speed given by the grappling hook
         this.boosts = { shield: 0, speed: 0, power: 0 };    // seconds left
@@ -97,6 +100,20 @@ export class Player {
             this.velocity.y = 5;
         }
         this.onHealth('hurt');
+        if (this.health <= 0) this.onDeath();
+    }
+
+    // Lava takes energy bit by bit, for as long as you are in it, until you are dead.
+    burn(dt) {
+        const { x, y, z } = this.pos, r = PLAYER.radius * 0.8;
+        const hot = [[0, 0], [r, r], [r, -r], [-r, r], [-r, -r]].some(([dx, dz]) =>
+            [0.05, 0.9, PLAYER.eyeHeight].some(up => this.world.liquidAt(x + dx, y + up, z + dz) === 'lava'));
+        this.burnTimer = hot ? this.burnTimer - dt : Math.min(this.burnTimer, 0);
+        if (!hot || this.burnTimer > 0) return;
+        this.burnTimer += BURN_EVERY;
+        if (this.safe || this.health <= 0 || this.boosts.shield > 0) return;
+        this.health = Math.max(0, this.health - Math.max(1, Math.round(PLAYER.lavaDrain * BURN_EVERY * this.hardness)));
+        this.onHealth('burn');
         if (this.health <= 0) this.onDeath();
     }
 
@@ -186,9 +203,7 @@ export class Player {
             this.strokes = (this.strokes || 0) - dt;
             if (this.strokes <= 0) { this.strokes = 0.75; this.onMove('stroke'); }
         }
-        if (touchesBlock(this.world, this.pos, PLAYER.radius, PLAYER.height, b => b.burns)) {
-            this.damage(PLAYER.lavaDamage);
-        }
+        this.burn(dt);
         this.stepOffset = (this.stepOffset - moved.stepped) * Math.exp(-14 * dt);
 
         if (this.pos.y < VOID_Y) {

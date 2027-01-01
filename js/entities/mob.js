@@ -2,6 +2,9 @@ import { GRAVITY, MOBS, PLAYER } from '../config.js';
 import { AIR, BLOCKS } from '../world/blocks.js';
 import { moveBody } from '../world/physics.js';
 
+const LAVA_DEPTH = 24;                  // how far down it looks for lava
+const FLAME = [1, 0.5, 0.1];
+
 const geometries = new Map();
 function boxGeometry(w, h, d) {
     const key = `${w},${h},${d}`;
@@ -106,6 +109,7 @@ export class Mob {
 
     // Looks a little way ahead: is there water or lava, or (for careful walkers) a deep drop?
     badAhead(dx, dz, distance, drop = 3) {
+        if (this.lavaUnder(this.pos.x + dx * distance, this.pos.z + dz * distance)) return true;
         const x = Math.floor(this.pos.x + dx * distance), z = Math.floor(this.pos.z + dz * distance);
         const y0 = Math.floor(this.pos.y + 0.1);
         for (let y = y0 + 1; y >= y0 - 3; y--) {
@@ -115,6 +119,54 @@ export class Mob {
             if (BLOCKS[id].solid) return y0 - y - 1 > drop;
         }
         return drop < 4;
+    }
+
+    // Would it end up in lava here? Also at the bottom of a deep pit.
+    lavaUnder(x, z) {
+        const bx = Math.floor(x), bz = Math.floor(z), top = Math.floor(this.pos.y + 1.1);
+        for (let y = top; y > top - LAVA_DEPTH; y--) {
+            const id = this.world.get(bx, y, bz);
+            if (id === AIR) continue;
+            if (BLOCKS[id].liquid) return BLOCKS[id].liquid === 'lava';
+            if (BLOCKS[id].solid) return false;
+        }
+        return false;
+    }
+
+    // How much of its body hangs over lava, 0 to 5.
+    overLava(x, z) {
+        const r = this.half + 0.06;
+        return this.lavaUnder(x, z) + this.lavaUnder(x + r, z + r) + this.lavaUnder(x + r, z - r) + this.lavaUnder(x - r, z + r) + this.lavaUnder(x - r, z - r);
+    }
+
+    // No creature walks or jumps into lava by itself, whatever it was after.
+    // Only an enemy that you knock away can land in it.
+    keepFromLava(dt) {
+        const { pos: p, velocity: v } = this;
+        if (this.shoved || (!v.x && !v.z)) return;
+        const now = this.overLava(p.x, p.z);
+        if (now === 5) return;                                      // in it already: any way out is good
+        let stopped = false;
+        if (v.x && this.overLava(p.x + v.x * dt, p.z) > now) { v.x = 0; stopped = true; }
+        if (v.z && this.overLava(p.x + v.x * dt, p.z + v.z * dt) > now) { v.z = 0; stopped = true; }
+        if (stopped && this.steady) this.blocked = true;            // turns around
+    }
+
+    // Lava is deadly for all of them. Returns false when it did not survive.
+    burn(dt) {
+        const r = this.half * 0.7, { x, y, z } = this.pos;
+        const hot = [[0, 0], [r, r], [r, -r], [-r, r], [-r, -r]].some(([dx, dz]) => this.world.liquidAt(x + dx, y + 0.06, z + dz) === 'lava');
+        this.inLava = hot;
+        this.lavaTimer -= dt;
+        if (!hot || this.lavaTimer > 0) return true;
+        this.lavaTimer = MOBS.lavaKills / 8;
+        for (let i = 0; i < 5; i++) {
+            this.mobs.sparks?.add(x + (Math.random() - 0.5) * this.hitWidth, y + Math.random() * this.height, z + (Math.random() - 0.5) * this.hitWidth,
+                0, 1.5 + Math.random() * 1.5, 0, FLAME, 0.5 + Math.random() * 0.3, { size: 0.3, gravity: -1, drag: 1, flame: true });
+        }
+        this.mobs.onSound('sizzle', this.pos);
+        this.mobs.hurt(this, this.maxHealth / 8);
+        return this.health > 0;
     }
 
     // Land creatures stay out of the water: they turn aside, or wait at the shore.
@@ -170,11 +222,12 @@ export class Mob {
             if (this.flashTimer <= 0) this.setFlash(0x000000);
         }
         this.jumpTimer -= dt;
+        if (!this.burn(dt)) return;
         // Mostly under water counts as swimming; wading through a puddle does not.
-        const liquid = this.world.liquidAt(this.pos.x, this.pos.y + this.height * 0.6, this.pos.z);
-        if (liquid) {
-            if (!this.swim(dt, liquid)) return;
-        } else {
+        // Lava is never for wading.
+        const liquid = this.inLava ? 'lava' : this.world.liquidAt(this.pos.x, this.pos.y + this.height * 0.6, this.pos.z);
+        if (liquid) this.swim(dt, liquid);
+        else {
             this.think(dt, player, time);
             if (this.health <= 0) return;
             this.velocity.y -= GRAVITY * dt;
@@ -184,11 +237,13 @@ export class Mob {
                 this.velocity.z *= drag;
             }
         }
+        this.keepFromLava(dt);
         const falling = this.velocity.y;
         const wasOnGround = this.onGround;
         const moved = moveBody(this.world, this.pos, this.velocity, this.half, this.height, dt, liquid ? 2.2 : this.stepHeight, liquid ? true : this.onGround);
         if (moved.wallX || moved.wallZ) this.blocked = true;
         this.onGround = moved.ground;
+        if (this.onGround) this.shoved = false;
         if (this.onGround && !wasOnGround && falling < -4) this.squash = Math.min(0.35, -falling * 0.03);
         this.animate(dt);
         if (this.onGround) this.standOn(this.world.blockUnder(this.pos), dt);
@@ -198,14 +253,8 @@ export class Mob {
     get steady() { return false; }
 
     // Fell in: only the head stays above water, and it paddles to the nearest shore.
-    // Returns false when it did not survive.
+    // Lava is so thick that few make it.
     swim(dt, liquid) {
-        this.lavaTimer -= dt;
-        if (liquid === 'lava' && this.lavaTimer <= 0) {
-            this.lavaTimer = 0.5;
-            this.mobs.hurt(this, 1);
-            if (this.health <= 0) return false;
-        }
         const deep = this.world.liquidAt(this.pos.x, this.pos.y + this.height * 0.68, this.pos.z);
         this.velocity.y += ((deep ? 2 : -0.8) - this.velocity.y) * Math.min(1, dt * 6);
         this.shoreTimer = (this.shoreTimer || 0) - dt;
@@ -221,15 +270,15 @@ export class Mob {
         }
         const [x, z] = this.shore || [0, 0];
         const [pushX, pushZ] = this.world.currentAt(this.pos.x, this.pos.y + this.height * 0.6, this.pos.z);
-        this.velocity.x = x * 2.4 + pushX * 1.2;
-        this.velocity.z = z * 2.4 + pushZ * 1.2;
+        const speed = liquid === 'lava' ? 0.9 : 2.4;
+        this.velocity.x = x * speed + pushX * speed / 2;
+        this.velocity.z = z * speed + pushZ * speed / 2;
         if (this.shore) {
             this.face(x, z);
             this.heading = Math.atan2(x, z);
             this.plan = 'walk';                 // animals keep going until they are well ashore
             this.planTimer = 1;
         }
-        return true;
     }
 
     animate(dt) {
@@ -267,6 +316,7 @@ export class Mob {
             this.velocity.addScaledVector(direction, push / this.mass);
             this.velocity.y = up / this.mass;
             this.onGround = false;
+            this.shoved = !this.friendly;
         }
         this.flashTimer = 0.1;
         this.setFlash(0xff0000);
