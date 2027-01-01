@@ -33,6 +33,12 @@ export class World {
         this.season = 'summer';
         this.onBeforeSet = () => {};    // (x, y, z, old id)
         this.onChange = () => {};       // (x, y, z)
+        this.spinners = [];             // turntables that turn, see turntable.js
+        // The world without the blocks that turn on them.
+        this.still = Object.create(this);
+        this.still.spinners = [];
+        this.still.get = (x, y, z) => this.spinners.some(t => t.cells.size && t.hasColumn(x, z) && t.cells.has(`${x},${y},${z}`)) ? AIR : this.get(x, y, z);
+        this.still.getter = this.still.get;
         this.onSizzle = () => {};       // (x, y, z), when water meets lava
         this.last = null;
         this.pending = true;
@@ -87,6 +93,8 @@ export class World {
 
     // The block a body is standing on, or null. Needs pos to be the feet.
     blockUnder(pos) {
+        const t = this.spinnerAt(pos);
+        if (t) pos = t.turn(new THREE.Vector3().copy(pos), -1);
         const id = this.get(Math.floor(pos.x), Math.floor(pos.y - 0.05), Math.floor(pos.z));
         return id === AIR ? null : BLOCKS[id];
     }
@@ -167,9 +175,26 @@ export class World {
         return fallback;
     }
 
+    // The block a ray hits first. On a turntable that turns, the ray is turned
+    // back first; then hit.spinner is that table, and the point is in the world.
+    raycast(origin, dir, maxDistance, liquids = false) {
+        if (!this.spinners.length) return this.cast(origin, dir, maxDistance, liquids);
+        let best = this.still.cast(origin, dir, maxDistance, liquids);
+        for (const t of this.spinners) {
+            if (!t.view) continue;
+            const hit = t.view.cast(t.turn(new THREE.Vector3().copy(origin), -1), t.turnWay(new THREE.Vector3().copy(dir), -1), maxDistance, liquids);
+            if (!hit || (best && hit.distance > best.distance + 1e-3)) continue;
+            best = { ...hit, point: t.turn(hit.point, 1), spinner: t };
+        }
+        return best;
+    }
+
+    // The table that turns under these feet, or null.
+    spinnerAt(pos) { return this.spinners.length ? this.spinners.find(t => t.view && t.under(pos)) || null : null; }
+
     // Walks the ray from block to block. Returns the block and the side that was hit.
     // Liquids are looked through, unless liquids is true.
-    raycast(origin, dir, maxDistance, liquids = false) {
+    cast(origin, dir, maxDistance, liquids) {
         const pos = [Math.floor(origin.x), Math.floor(origin.y), Math.floor(origin.z)];
         const o = [origin.x, origin.y, origin.z];
         const d = [dir.x, dir.y, dir.z];
@@ -251,6 +276,7 @@ export class World {
             lamp.intensity = 1.4 * power * shine / Math.pow(room, 0.55);
             lamp.color.setHex(light);
             lamp.position.set(g.glow[0] + 0.5, g.glow[1] + 0.5, g.glow[2] + 0.5);
+            for (const t of this.spinners) if (t.holds(...g.glow)) t.turn(lamp.position, 1);
         });
     }
 

@@ -1,10 +1,10 @@
 import { PHONE, DIFFICULTY, ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, MOBS, PLAYER, POWERUPS, REACH, SHADOWS_PER_SECOND, START_OF_DAY } from './config.js';
-import { AIR, BLOCKS, ID, shapeOf } from './world/blocks.js';
+import { AIR, BLOCKS, ID, aimOf } from './world/blocks.js';
 import { BIOMES } from './world/terrain.js';
 import { SEASONS, SEASON_NAMES } from './world/seasons.js';
 import { Weather } from './weather.js';
 import { Birds } from './birds.js';
-import { alsoRemoved, plan, switched, toggled } from './world/placing.js';
+import { alsoRemoved, middleOf, plan, switched, toggled, facing } from './world/placing.js';
 import { Liquids } from './world/liquids.js';
 import { bodyInBlock } from './world/physics.js';
 import { animateLiquids, createBlockTextures } from './world/textures.js';
@@ -23,6 +23,11 @@ import { Sky } from './sky.js';
 import { Tnt } from './tnt.js';
 import { History } from './history.js';
 import { Hook } from './hook.js';
+import { Wagons } from './wagons.js';
+import { Springs } from './springs.js';
+import { Elevators } from './elevator.js';
+import { Turntables } from './turntable.js';
+import { SPINS } from './world/machines.js';
 import { Feeding } from './feeding.js';
 import { eatersOf } from './world/food.js';
 import { Bubbles } from './bubbles.js';
@@ -80,6 +85,10 @@ class Game {
         this.fireworks = new Fireworks(this.world, this.sparks);
         this.bubbles = new Bubbles(this.scene, this.world, this.mobs);
         this.feeding = new Feeding(this.scene, this.world, this.mobs, this.birds, this.particles);
+        this.wagons = new Wagons(this.scene, this.world, this.mobs, this.player);
+        this.springs = new Springs(this.scene);
+        this.elevators = new Elevators(this.scene, this.world, this.player, this.mobs);
+        this.turntables = new Turntables(this.scene, this.world, this.player, this.mobs);
         this.bucket = null;             // what is in it: 'water', 'lava' or nothing
         this.hud = new Hud();
         this.audio = new Audio();
@@ -241,7 +250,7 @@ class Game {
         input.onMenuKey = e => !this.inventory.open && menu.key(e);
         input.onRefused = () => { menu.message('CLICK PLAY ONCE MORE'); menu.show(); };
         input.onInventoryKey = e => this.inventory.open && this.inventory.key(e);
-        gamepad.isFlying = () => player.flying;
+        gamepad.isFlying = () => player.flying || player.onLift;
         gamepad.onConnect = () => {
             menu.padConnected();
             hud.toast('CONTROLLER CONNECTED');
@@ -255,6 +264,7 @@ class Game {
         player.onFlying = flying => hud.setFlying(flying);
         player.onDeath = () => { this.dead = true; };
         player.onMove = kind => {
+            if (kind === 'spring') this.sprung(player.pos);
             if (kind !== 'step' && kind !== 'land') { audio.play(kind); return; }
             const material = this.world.blockUnder(player.pos)?.material;
             if (material) audio.play(kind, null, material);
@@ -275,6 +285,10 @@ class Game {
             this.particles.burst(pos, 0xffffff);
             this.powerups.drop('drumstick', pos.x, pos.y, pos.z, 60);
         };
+        mobs.onSpring = at => { this.sprung(at); audio.play('spring', at); };
+        this.wagons.onSound = this.elevators.onSound = (name, at) => audio.play(name, at);
+        this.wagons.onEnd = w => { if (w.mesh.position.distanceTo(player.pos) < 14) hud.toast('THE TRACK ENDS HERE. PUT A TRACK STOP ON IT'); };
+        this.elevators.onBoard = () => hud.toast(input.touch ? 'HOLD THE ARROWS TO GO UP OR DOWN' : input.padPlaying ? 'HOLD A TO GO UP, B TO GO DOWN' : 'HOLD E TO GO UP, Q TO GO DOWN');
         this.feeding.onBite = at => audio.play('munch', at);
         this.bubbles.onPop = (point, size) => this.popAt(point, size);
         this.bubbles.onCatch = point => audio.play('caught', point);
@@ -400,7 +414,8 @@ class Game {
         this.sky.clock = START_OF_DAY;
         this.mobs.clear();
         this.mobs.newDragon();
-        this.restart(null, []);
+        this.elevators.clear();
+        this.restart(null, [], []);
         this.setTitle(true);
         this.keepWorld();
         this.menu.message('A NEW WORLD IS READY', 'good');
@@ -408,8 +423,12 @@ class Game {
 
     // Starts over in the current world. Everything that was built stays.
     // animals: the ones you placed, which also stay unless told otherwise.
-    restart(saved = null, animals = this.mobs.describePlaced()) {
+    restart(saved = null, animals = this.mobs.describePlaced(), wagons = this.wagons.describe()) {
         this.dead = false;
+        this.elevators.settle();
+        this.wagons.clear();
+        this.springs.clear();
+        this.turntables.clear();
         this.wake();
         this.titleHeight = null;
         this.mobs.clear();
@@ -435,6 +454,8 @@ class Game {
             this.player.onHealth('reset');
             this.player.unstick();
         }
+        this.wagons.restore(wagons);
+        this.turntables.scan();
         this.mobs.restorePlaced(animals);
         this.mobs.callPets();
         this.applyMode();
@@ -443,9 +464,10 @@ class Game {
     }
 
     describe() {
+        this.elevators.settle();
         return createSave(this.world, this.player, {
             build: this.build, season: this.season, difficulty: this.difficulty,
-            dragonSlain: this.mobs.dragonState.slain, animals: this.mobs.describePlaced()
+            dragonSlain: this.mobs.dragonState.slain, animals: this.mobs.describePlaced(), wagons: this.wagons.describe()
         });
     }
 
@@ -463,6 +485,7 @@ class Game {
             return false;
         }
         this.build = data.build;
+        this.elevators.clear();
         this.world.setSeed(data.seed, data.generation);
         this.world.edits = data.edits;
         this.world.noTrees = data.noTrees;
@@ -470,7 +493,7 @@ class Game {
         if (data.difficulty) this.setDifficulty(data.difficulty);
         this.mobs.clear();
         this.mobs.newDragon(data.dragonSlain);
-        this.restart(data.player, data.animals);
+        this.restart(data.player, data.animals, data.wagons);
         this.menu.message(message, 'good');
         return true;
     }
@@ -553,6 +576,13 @@ class Game {
         // A creature can only be hit when no block is in the way.
         const block = this.world.raycast(eye, look, this.reach);
         const fights = weapon.kind !== 'tool' || FIGHTS.includes(weapon.mines);
+        const wagon = fights && this.wagons.raycast(eye, look, Math.min(this.reach, block ? block.distance : Infinity));
+        if (wagon) {
+            this.wagons.remove(wagon.wagon);
+            this.particles.burst(wagon.point, 0x8D96A3);
+            this.audio.play('mine', wagon.point, 'metal');
+            return;
+        }
         const target = fights ? this.mobs.raycast(eye, look, Math.min(weapon.reach, block ? block.distance : Infinity), weapon.kind !== 'tool') : null;
         if (weapon.kind === 'smash') {
             const distance = target ? target.distance : Math.min(block ? block.distance : Infinity, 3);
@@ -838,11 +868,13 @@ class Game {
 
     placeBlock() {
         this.placeCooldown = ACTION_DELAY;
+        if (this.useWagon()) return;
         const { animal, food } = this.toolbar.block;
         if (food && this.feed(food)) return;
         const thing = this.world.raycast(this.player.eye, this.player.lookDirection, this.reach);
         // Shift: build against it instead.
-        if (thing && BLOCKS[thing.id].use && !this.input.sprint) { this.useFurniture(thing); return; }
+        const usable = thing && BLOCKS[thing.id].use && !(BLOCKS[thing.id].use === 'spin' && thing.normal[1]);   // on top you build
+        if (usable && !this.input.sprint) { this.useFurniture(thing); return; }
         const hit = this.world.raycast(this.player.eye, this.player.lookDirection, this.reach, IN_WATER.includes(animal));
         if (!hit) return;
         if (animal) { this.placeAnimal(animal, hit); return; }
@@ -856,8 +888,10 @@ class Game {
             this.tnt.light(hit.x, hit.y, hit.z);
             return;
         }
-        const wanted = plan(this.world, this.toolbar.block, hit, this.player.yawObject.rotation.y);
+        const { spinner } = hit;
+        const wanted = plan(this.world, this.toolbar.block, hit, this.player.yawObject.rotation.y - (spinner ? spinner.angle : 0));
         if (typeof wanted === 'string') { this.hud.toast(wanted); return; }
+        if (spinner && !wanted.every(c => spinner.holds(c.x, c.y, c.z))) { this.hud.toast('THAT IS OVER THE EDGE OF THE TURNTABLE'); return; }
         this.change(wanted, this.toolbar.block.liquid ? 'splash' : 'place');
     }
 
@@ -882,23 +916,71 @@ class Game {
         return true;
     }
 
-    showBlock(block) { this.hud.showName(block.label, block.food ? eatersOf(block.food) : ''); }
+    showBlock(block) { this.hud.showName(block.label, block.food ? eatersOf(block.food) : block.help); }
+
+    // Right click on a wagon to ride it, or put a new one on rails.
+    useWagon() {
+        const { player } = this, { eye, lookDirection: look } = player;
+        const block = this.world.raycast(eye, look, this.reach);
+        const hit = this.wagons.raycast(eye, look, Math.min(this.reach, block ? block.distance : Infinity));
+        if (hit && !this.input.sprint) {
+            this.placeCooldown = 0.4;
+            this.wagons.ride(hit.wagon);
+            this.hud.toast(this.input.touch || this.input.padPlaying ? 'JUMP TO GET OUT' : 'PRESS R TO GET OUT');
+            return true;
+        }
+        if (!this.toolbar.block.machine?.wagon) return false;
+        this.placeCooldown = 0.4;
+        const on = block && BLOCKS[block.id];
+        if (on && on.use) return false;
+        const why = on && (on.kind === 'rail' || on.kind === 'stop') ? this.wagons.add(block.x, block.y, block.z, facing(player.yawObject.rotation.y)) : 'PUT IT ON RAILS';
+        if (why) this.hud.toast(why);
+        return true;
+    }
+
+    sprung({ x, y, z }) {
+        const cell = [Math.floor(x), Math.floor(y - 0.05), Math.floor(z)], what = BLOCKS[this.world.get(...cell)]?.machine;
+        if (what?.launch) this.springs.pop(cell[0] + 0.5, cell[1], cell[2] + 0.5, what.color);
+    }
+
+    // Slow, fast, off.
+    spin(hit) {
+        const middle = middleOf(this.world, hit.x, hit.y, hit.z);
+        if (!middle) return;
+        const now = SPINS.findIndex(s => s[1] === middle.speed), next = SPINS[(now + 1) % SPINS.length];
+        this.world.set(middle.x, middle.y, middle.z, ID[middle.table + next[0]]);
+        this.hud.toast(`TURNTABLE: ${{ '': 'SLOW', _fast: 'FAST', _off: 'OFF' }[next[0]]}`);
+        this.audio.play('switch', hit.point);
+    }
+
+    // The button is on the wall of the floor you stand on.
+    callElevator({ x, y, z }) {
+        let floor = y;
+        while (floor > y - 4 && !this.world.isSolid(x, floor - 1, z)) floor--;
+        // A shaft in front of it has no floor: then the height of your own feet counts.
+        if (floor <= y - 4) floor = Math.floor(this.player.pos.y + 0.1);
+        this.hud.toast(this.elevators.call(x, floor, z) ? 'THE ELEVATOR IS COMING' : 'THERE IS NO ELEVATOR NEAR THIS BUTTON');
+    }
 
     // Right click on a chair, bed, lamp and so on.
     useFurniture(hit) {
         const { x, y, z, id, point } = hit, block = BLOCKS[id], { player, audio, hud } = this;
         const at = new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5);
         this.placeCooldown = 0.4;
+        if (hit.spinner) hit.spinner.turn(at, 1);
         if (block.use === 'switch') {
             for (const cell of switched(hit)) this.world.set(cell.x, cell.y, cell.z, cell.id);
             audio.play('switch', at);
         } else if (block.use === 'sit') {
             if (player.flying) { hud.toast('LAND FIRST, THEN SIT DOWN'); return; }
             const front = [Math.PI, Math.PI / 2, 0, -Math.PI / 2];      // the way each chair faces
-            player.sit(x + 0.5, y + block.seat, z + 0.5, block.furniture.turns === false ? player.yawObject.rotation.y : front[block.dir]);
+            const turned = hit.spinner ? hit.spinner.angle : 0;
+            player.sit(at.x, y + block.seat, at.z, block.furniture.turns === false ? player.yawObject.rotation.y : front[block.dir] + turned);
             audio.play('place', at, 'grass', 0.6);
             hud.toast('MOVE TO STAND UP');
         } else if (block.use === 'sleep') this.sleep();
+        else if (block.use === 'spin') this.spin(hit);
+        else if (block.use === 'call') { audio.play('switch', at); this.callElevator(hit); }
         else if (block.use === 'water') {
             audio.play('splash', at, null, 0.5);
             this.particles.burst(point, 0x9CCBFF);
@@ -957,8 +1039,10 @@ class Game {
 
     inTheWay({ x, y, z, id }) {
         const { player, mobs } = this;
-        return bodyInBlock(BLOCKS[id], x, y, z, player.pos, PLAYER.radius, PLAYER.height)
-            || mobs.list.some(m => !m.pet && !m.roams && bodyInBlock(BLOCKS[id], x, y, z, m.pos, m.half, m.height));
+        // On a turntable the place where you stand is turned back, like the blocks.
+        const where = body => { const t = this.world.spinnerAt(body.pos); return t && t.holds(x, y, z) ? t.turn(body.pos.clone(), -1) : body.pos; };
+        return bodyInBlock(BLOCKS[id], x, y, z, where(player), PLAYER.radius, PLAYER.height)
+            || mobs.list.some(m => !m.pet && !m.roams && bodyInBlock(BLOCKS[id], x, y, z, where(m), m.half, m.height));
     }
 
     // Puts blocks in the world, unless somebody is standing there.
@@ -1042,6 +1126,11 @@ class Game {
         animateLiquids(this.time);
         this.world.update(player.pos.x, player.pos.z, CHUNK_BUDGET_MS);
         if (!this.dead) this.mobs.update(dt, player, this.time, this.build);
+        this.turntables.update(dt);
+        this.elevators.update(dt, input);
+        document.body.classList.toggle('lifting', player.onLift);
+        this.wagons.update(dt);
+        this.springs.update(dt);
         if (!this.dead) this.projectiles.update(dt, this.mobs, player);
         if (!this.dead) this.tnt.update(dt);
         if (this.dead) return this.gameOver();
@@ -1098,11 +1187,13 @@ class Game {
     }
 
     // Fits the frame around the whole block, or around a door or torch.
-    frameBlock({ x, y, z, id }) {
-        const boxes = shapeOf(BLOCKS[id], this.world.getter, x, y, z) || [[0, 0, 0, 1, 1, 1]];
+    frameBlock({ x, y, z, id, spinner }) {
+        const boxes = aimOf(BLOCKS[id], this.world.getter, x, y, z) || [[0, 0, 0, 1, 1, 1]];
         const low = [0, 1, 2].map(i => Math.min(...boxes.map(b => b[i])));
         const high = [3, 4, 5].map(i => Math.max(...boxes.map(b => b[i])));
         this.outline.position.set(x + (low[0] + high[0]) / 2, y + (low[1] + high[1]) / 2, z + (low[2] + high[2]) / 2);
+        this.outline.rotation.y = spinner ? spinner.angle : 0;
+        if (spinner) spinner.turn(this.outline.position, 1);
         this.outline.scale.set(high[0] - low[0], high[1] - low[1], high[2] - low[2]);
     }
 

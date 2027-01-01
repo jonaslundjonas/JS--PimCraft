@@ -168,6 +168,15 @@ export const SOUNDS = {
         return s.finish();
     }),
     switch: many(2, 0.35, () => new Sound(0.12).struck([[1500, 0.03, 0.6], [820, 0.05, 0.6]]).struck([[2100, 0.02, 0.5]], { at: 0.045 }).noise({ seconds: 0.012, level: 0.4, type: 'high', from: 2600 }).finish()),
+    clank: many(3, 0.4, () => new Sound(0.5).struck([[620, 0.25, 0.7], [1410, 0.2, 0.5], [2530, 0.12, 0.3]], { vary: 0.06 }).struck([[480, 0.2, 0.4]], { at: 0.07 }).tone({ seconds: 0.08, level: 0.5, pitch: [150, 90] }).finish()),
+    rattle: many(3, 0.13, () => {
+        const s = new Sound(0.34);
+        for (const at of [0, 0.07, 0.19, 0.26]) s.struck([[rnd(380, 460), 0.07, 0.6], [rnd(1100, 1400), 0.05, 0.4]], { at }).noise({ at, seconds: 0.04, level: 0.3, type: 'band', from: 1800, to: 700 });
+        return s.finish();
+    }),
+    ding: many(1, 0.35, () => chime(chime(new Sound(1.4), 84, 0, 0.5, 1), 79, 0.22, 0.45, 1.1).finish()),
+    motor: many(2, 0.25, () => new Sound(0.9).tone({ seconds: 0.85, level: 0.8, pitch: [70, 120, 130, 125], wave: 'soft', attack: 0.1, curve: 0.8 }).noise({ seconds: 0.8, level: 0.25, type: 'band', from: 700, to: 900, attack: 0.1, curve: 1 }).finish()),
+    spring: many(3, 0.55, () => new Sound(0.8).tone({ seconds: 0.7, level: 1, pitch: [150, 420, 300, 520, 400, 600], wave: 'soft', curve: 1.4, vibrato: 0.12, speed: 17 }).noise({ seconds: 0.05, level: 0.6, type: 'band', from: 900 }).finish()),
     flush: many(2, 0.4, () => new Sound(2.1)
         .noise({ seconds: 1.9, level: 1.2, type: 'band', from: 1500, to: 420, attack: 0.12, curve: 1.3 })
         .bubbles({ at: 0.9, seconds: 1, count: 12, level: 0.35, from: 160, to: 420 }).finish()),

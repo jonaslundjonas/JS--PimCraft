@@ -44,6 +44,34 @@ export function bodyInBlock(block, bx, by, bz, pos, half, height) {
 // Moves a body and stops it at walls, floors and ceilings.
 // stepHeight > 0 lets a body on the ground walk up that far, such as onto a stair.
 export function moveBody(world, pos, vel, half, height, dt, stepHeight = 0, grounded = false) {
+    const table = world.spinnerAt(pos);
+    if (!table) return moveStraight(world, pos, vel, half, height, dt, stepHeight, grounded);
+
+    // On a turntable: everything is turned back, moved there, and turned again.
+    const { x, y, z } = pos;
+    table.turn(pos, -1);
+    table.turnWay(vel, -1);
+    const result = moveStraight(table.view, pos, vel, half, height, dt, stepHeight, grounded);
+    table.turn(pos, 1);
+    table.turnWay(vel, 1);
+    // It is round, also where its blocks leave a corner open.
+    if (pos.y < table.y + 1 && Math.hypot(pos.x - table.mx, pos.z - table.mz) < table.radius) {
+        pos.y = table.y + 1;
+        vel.y = Math.max(0, vel.y);
+        result.ground = true;
+    }
+    // The walls around it stand still.
+    const still = (px, py, pz) => !boxHitsWorld(world.still, px, py, pz, half, height);
+    if (!still(pos.x, pos.y, pos.z) && still(x, y, z)) {
+        pos.x = x;
+        pos.z = z;
+        result.wallX = result.wallZ = true;
+        if (!still(x, pos.y, z)) { pos.y = y; vel.y = Math.min(0, vel.y); }
+    }
+    return result;
+}
+
+function moveStraight(world, pos, vel, half, height, dt, stepHeight, grounded) {
     const result = { ground: false, ceiling: false, wallX: false, wallZ: false, stepped: 0 };
     const longest = Math.max(Math.abs(vel.x), Math.abs(vel.y), Math.abs(vel.z)) * dt;
     const steps = Math.max(1, Math.ceil(longest / MAX_STEP));

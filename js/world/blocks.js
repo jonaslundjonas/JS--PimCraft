@@ -2,6 +2,7 @@
 // and saves follow. Shapes with several positions (doors, stairs) are made below.
 
 import { FOODS } from './food.js';
+import { MACHINES_TAB, addMachines } from './machines.js';
 import { PICTURES, TABS_OF, addFurniture } from './furniture.js';
 
 export const TILES = {
@@ -142,7 +143,7 @@ function NICE(name) { const s = name.replace(/_/g, ' '); return s.charAt(0).toUp
 // The tabs of the inventory, after Tools. category is the cat number used below.
 export const TABS = [
     { title: 'Animals', category: 6 }, { title: 'Food', category: 9 }, { title: 'Building', category: 0 }, { title: 'House', category: 1 },
-    { title: 'Living room', category: TABS_OF.sit }, { title: 'Bedroom', category: TABS_OF.sleep }, { title: 'Kitchen + bath', category: TABS_OF.kitchen }, { title: 'Decoration', category: TABS_OF.decor },
+    { title: 'Living room', category: TABS_OF.sit }, { title: 'Bedroom', category: TABS_OF.sleep }, { title: 'Kitchen + bath', category: TABS_OF.kitchen }, { title: 'Decoration', category: TABS_OF.decor }, { title: 'Moving tools', category: MACHINES_TAB },
     { title: 'Fences', category: 8 }, { title: 'Water + lava', category: 7 }, { title: 'Light', category: 3 },
     { title: 'TNT', category: 5 }, { title: 'Nature', category: 2 }, { title: 'Colors', category: 4 }
 ];
@@ -291,6 +292,8 @@ function add(def) {
         pair: def.pair || null,                     // the other half: { step, name, first }
         swap: def.swap || null,                     // what it becomes when you switch it on or off
         use: def.use || null, seat: def.seat || 0,
+        machine: def.machine || null,               // see machines.js
+        icon: def.icon || null, help: def.help || '',
         connects: !!def.connects,                   // a fence: its shape depends on the neighbours
         tall: !!def.tall,                           // too high to step or hop over
         flatIcon: def.flatIcon || null
@@ -424,6 +427,7 @@ for (const [food, { label }] of Object.entries(FOODS)) {
 }
 
 addFurniture(add);
+addMachines(add);
 // The boxes you can point at: chairs and the like have no holes between the legs.
 export const aimOf = (block, get, x, y, z) => block.walls || shapeOf(block, get, x, y, z);
 

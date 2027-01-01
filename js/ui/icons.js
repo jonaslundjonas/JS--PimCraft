@@ -47,7 +47,7 @@ export function drawIcon(block, { canvas: atlas, pixels }) {
 // Furniture: every box in its own color, both halves of big pieces, as large as fits.
 function drawFurniture(ctx, block, { canvas: atlas, pixels }) {
     const boxes = [];
-    const collect = (b, [dx, dy, dz]) => b.boxes.forEach(box => boxes.push({ box, at: [box[0] + dx, box[1] + dy, box[2] + dz, box[3] + dx, box[4] + dy, box[5] + dz] }));
+    const collect = (b, [dx, dy, dz]) => (b.icon || b.boxes).forEach(box => boxes.push({ box, at: [box[0] + dx, box[1] + dy, box[2] + dz, box[3] + dx, box[4] + dy, box[5] + dz] }));
     collect(block, [0, 0, 0]);
     if (block.pair) collect(BLOCKS[ID[block.pair.name]], block.pair.step);
     const flat = (x, y, z) => [(x - z) * 24, (x + z) * 12 - y * 27];

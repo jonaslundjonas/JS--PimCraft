@@ -7,7 +7,7 @@ import { DIFFICULTY, MOBS, PLAYER } from './config.js';
 // Version 4: adds generation, which says how the landscape is made.
 const VERSION = 4;
 
-export function createSave(world, player, { build = false, season = 'summer', difficulty = 'normal', dragonSlain = false, animals = [] } = {}) {
+export function createSave(world, player, { build = false, season = 'summer', difficulty = 'normal', dragonSlain = false, animals = [], wagons = [] } = {}) {
     const mods = {};
     for (const [chunk, edits] of world.edits) {
         mods[chunk] = [...edits].map(([key, id]) => [key, blockName(id)]);
@@ -22,6 +22,7 @@ export function createSave(world, player, { build = false, season = 'summer', di
         difficulty,
         dragonSlain,
         animals,
+        wagons,
         player: {
             position: { x: eye.x, y: eye.y, z: eye.z },
             rotation: { y: player.yawObject.rotation.y, x: player.pitchObject.rotation.x },
@@ -95,6 +96,7 @@ export function readSave(text) {
         season: SEASON_NAMES.includes(data.season) ? data.season : null,
         animals: (Array.isArray(data.animals) ? data.animals : []).filter(a => Array.isArray(a) && a[0] in MOBS.animals
             && a.slice(1, 4).length === 3 && a.slice(1, 4).every(Number.isFinite)).slice(0, MOBS.maxPlaced),
+        wagons: (Array.isArray(data.wagons) ? data.wagons : []).filter(w => Array.isArray(w) && w.length === 3 && w.every(Number.isInteger)).slice(0, 30),
         player: valid ? {
             x: position.x, y: position.y - PLAYER.eyeHeight, z: position.z,
             yaw: number(p.rotation?.y, 0),

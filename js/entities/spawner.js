@@ -55,6 +55,7 @@ export class Mobs {
         this.onVoice = () => {};        // (mob)
         this.onSound = () => {};        // (name, position)
         this.onRoar = () => {};         // (dragon)
+        this.onSpring = () => {};       // (position), shot up by a spring board
         this.sky = null;                // the birds; they can be hit too, but are no mobs
         this.onPopped = () => {};       // (bubble), when a caught creature is hit
         this.onPet = () => {};          // (pet), when it comes to you

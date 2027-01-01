@@ -31,7 +31,8 @@ export class Player {
         this.onMove = () => {};                 // ('jump' | 'land' | 'bounce' | 'step')
         this.walked = 0;
         this.swimming = false;
-        this.seat = null;                       // where you sit, and where you stood before
+        this.seat = null;                       // where you sit, and where you stood before; ride: in a wagon
+        this.onLift = false;                    // on an elevator: the jump button means up
         this.againstWall = false;
     }
 
@@ -64,9 +65,30 @@ export class Player {
         this.syncCamera();
     }
 
+    // In a wagon, which moves you from now on.
+    ride(wagon) {
+        if (this.flying) this.setFlying(false);
+        this.seat = { from: this.pos.clone(), ride: wagon };
+        this.velocity.set(0, 0, 0);
+        this.onGround = true;
+    }
+
     stand() {
         if (!this.seat) return;
-        const { from } = this.seat;
+        const { from, ride } = this.seat;
+        if (ride) {
+            // Out at the side where there is room.
+            const { x, y, z } = this.pos, yaw = ride.yaw || 0;
+            this.seat = null;
+            for (const [turn, up] of [[1, 0], [-1, 0], [1, 1], [-1, 1], [0, 1], [2, 0]]) {
+                const a = yaw + turn * Math.PI / 2, nx = x + Math.sin(a) * 1.05, nz = z + Math.cos(a) * 1.05, ny = Math.floor(y) + up + 0.01;
+                if (boxHitsWorld(this.world, nx, ny, nz, PLAYER.radius, PLAYER.height)) continue;
+                this.pos.set(nx, ny, nz);
+                break;
+            }
+            this.unstick();
+            return;
+        }
         this.seat = null;
         const { x, y, z } = this.pos;
         this.pos.copy(from);
@@ -81,7 +103,15 @@ export class Player {
     // Chair gone, hurt, or on your feet again?
     keepSeat(input) {
         if (!this.seat) return false;
-        const { x, y, z } = this.pos, chair = BLOCKS[this.world.get(Math.floor(x), Math.floor(y), Math.floor(z))];
+        if (this.seat.ride) {
+            this.velocity.set(0, 0, 0);
+            if (!input.jump && !this.flying && !this.pulled) return true;
+            this.stand();
+            this.velocity.y = 4;
+            return false;
+        }
+        const table = this.world.spinnerAt(this.pos), { x, y, z } = table ? table.turn(this.pos.clone(), -1) : this.pos;
+        const chair = BLOCKS[this.world.get(Math.floor(x), Math.floor(y), Math.floor(z))];
         const up = Math.hypot(input.forward, input.right) > 0.3 || input.jump || this.flying || this.pulled || !chair?.seat || this.velocity.lengthSq() > 0.01;
         if (up) this.stand();
         return !up;
@@ -215,7 +245,7 @@ export class Player {
             v.y += (wish - v.y) * Math.min(1, dt * 5);
             if (input.jump && this.againstWall) v.y = 8.5;      // climb out at the shore
         } else {
-            if (input.jump && this.onGround) {
+            if (input.jump && this.onGround && !(this.onLift && input.ascend)) {
                 v.y = PLAYER.jumpVelocity;
                 this.onMove('jump');
             }
@@ -234,6 +264,10 @@ export class Player {
             v.y = Math.min(24, Math.max(16, fallSpeed * 0.95));
             this.onGround = false;
             this.onMove('bounce');
+        } else if (moved.ground && !this.flying && this.world.blockUnder(this.pos)?.machine?.launch) {
+            v.y = this.world.blockUnder(this.pos).machine.launch;
+            this.onGround = false;
+            this.onMove('spring');
         } else if (moved.ground && !wasOnGround && fallSpeed > 6) this.onMove('land');
         if (this.onGround && !this.flying) {
             this.walked += Math.hypot(this.pos.x - oldX, this.pos.z - oldZ);

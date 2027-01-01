@@ -1,4 +1,6 @@
 import { AIR, BLOCKS, DIRECTIONS, ID } from './blocks.js';
+import { columnsOf } from './machines.js';
+import { endsOf, follow, lay, nameOfStop } from './rails.js';
 
 const SIDES = ['n', 'e', 's', 'w'];
 const named = (base, dir) => ID[dir ? `${base}_${SIDES[dir]}` : base];
@@ -21,6 +23,8 @@ export function plan(world, item, hit, yaw) {
         return [{ x: hit.x, y: hit.y, z: hit.z, id: ID[item.name.replace('slab_', '')] }];
     }
 
+    // A stop on the last rail takes its place.
+    if (item.kind === 'stop' && aimed.kind === 'rail') return endTrack(world, hit, facing(yaw));
     const x = hit.x + nx, y = hit.y + ny, z = hit.z + nz;
     if (!free(world, x, y, z)) return 'NO ROOM HERE';
     const look = facing(yaw);
@@ -50,6 +54,11 @@ export function plan(world, item, hit, yaw) {
             id = near ? near.id : named('window', look % 2);
             break;
         }
+        case 'rail':
+        case 'stop':
+            if (!flatTop(world, x, y - 1, z)) return 'RAILS NEED SOLID GROUND';
+            return lay(blockAt(world), x, y, z, look, item.kind === 'stop').map(c => ({ ...c, id: ID[c.name] }));
+        case 'table': return roundTable(world, item, { x, y, z }, ny ? DIRECTIONS[look] : hit.normal);
         case 'furniture': return furnish(world, item, { x, y, z }, hit, wall, look);
         case 'door': {
             if (!free(world, x, y + 1, z)) return 'A DOOR NEEDS TWO BLOCKS OF HEIGHT';
@@ -59,6 +68,32 @@ export function plan(world, item, hit, yaw) {
         }
     }
     return [{ x, y, z, id }];
+}
+
+const blockAt = world => (x, y, z) => { const id = world.get(x, y, z); return id === AIR ? null : BLOCKS[id]; };
+
+function endTrack(world, { x, y, z, id }, look) {
+    const at = blockAt(world), used = endsOf(BLOCKS[id]).filter(e => follow(at, { x, y, z }, e));
+    if (used.length > 1) return 'PUT THE STOP AT THE END OF THE TRACK';
+    if (used[0]?.[1] || BLOCKS[id].machine.rail.startsWith('up')) return 'PUT THE STOP ON A FLAT PIECE';
+    return [{ x, y, z, id: ID[nameOfStop(used.length ? (used[0][0] + 2) % 4 : look)] }];
+}
+
+// Its edge comes where you point, so you do not stand in the way.
+function roundTable(world, item, { x, y, z }, way) {
+    const { size } = item.machine, r = Math.floor(size / 2), cx = x + way[0] * r, cz = z + way[2] * r;
+    const cells = columnsOf(size).map(([dx, dz]) => ({ x: cx + dx, y, z: cz + dz, id: dx || dz ? ID.turntable_part : item.id }));
+    if (cells.some(c => BLOCKS[world.get(c.x, y - 1, c.z)]?.kind === 'table')) return 'A TURNTABLE CANNOT STAND ON ANOTHER ONE';
+    return cells.every(c => free(world, c.x, c.y, c.z)) ? cells : `IT NEEDS A FREE SPACE OF ${size} BY ${size}`;
+}
+
+// The middle of the turntable that this block belongs to, or null.
+export function middleOf(world, x, y, z) {
+    for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) {
+        const what = BLOCKS[world.get(x + dx, y, z + dz)]?.machine;
+        if (what?.table && columnsOf(what.size).some(c => c[0] === -dx && c[1] === -dz)) return { x: x + dx, y, z: z + dz, ...what };
+    }
+    return null;
 }
 
 // Furniture: some of it needs a wall, a ceiling or a flat top, and big pieces take two blocks.
@@ -117,6 +152,10 @@ export function alsoRemoved(world, x, y, z, id) {
     if (block.pair) {
         const [dx, dy, dz] = block.pair.step;
         if (world.get(x + dx, y + dy, z + dz) === ID[block.pair.name]) list.push([x + dx, y + dy, z + dz], ...hanging(world, x + dx, y + dy, z + dz));
+    }
+    if (block.kind === 'table') {
+        const middle = middleOf(world, x, y, z);
+        if (middle) for (const [dx, dz] of columnsOf(middle.size)) list.push([middle.x + dx, y, middle.z + dz]);
     }
     return [...list, ...hanging(world, x, y, z, block)];
 }

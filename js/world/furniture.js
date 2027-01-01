@@ -13,10 +13,10 @@
 // joins: 'row' or 'table', the model depends on the same thing next to it.
 const WOOD = 'timber', CLOTH = 'cloth', PLAIN = 'plain', WARM = 'glow_warm';
 const OAK = 0xC08A4E, DARK = 0x7A4E34, PINE = 0xE0B980, WHITE = 0xF7F4EE, STEEL = 0xC6CCD4, BLACK = 0x2A2A32, GOLD = 0xE8B93A, GREEN = 0x4FA04A, LEAF = 0x6DBB4A;
-const wood = (color, ...boxes) => boxes.map(b => [...b, color, WOOD]);
-const cloth = (color, ...boxes) => boxes.map(b => [...b, color, CLOTH]);
-const plain = (color, ...boxes) => boxes.map(b => [...b, color, PLAIN]);
-const shining = (tile, ...boxes) => boxes.map(b => [...b, 0xFFFFFF, tile, 'glow']);
+export const wood = (color, ...boxes) => boxes.map(b => [...b, color, WOOD]);
+export const cloth = (color, ...boxes) => boxes.map(b => [...b, color, CLOTH]);
+export const plain = (color, ...boxes) => boxes.map(b => [...b, color, PLAIN]);
+export const shining = (tile, ...boxes) => boxes.map(b => [...b, 0xFFFFFF, tile, 'glow']);
 const legs = (color, x0, z0, x1, z1, height, thick = 2) => wood(color,
     [x0, 0, z0, x0 + thick, height, z0 + thick], [x1 - thick, 0, z0, x1, height, z0 + thick],
     [x0, 0, z1 - thick, x0 + thick, height, z1], [x1 - thick, 0, z1 - thick, x1, height, z1]);
@@ -227,7 +227,7 @@ const turnBox = (box, quarters) => {
 };
 const rgb = hex => [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255];
 // Into parts of a block, with the paint as the seventh value.
-const finish = (boxes, quarters) => boxes.map(b => turnBox([...b.slice(0, 6).map(v => v / 16), ...(b.length > 6 ? [{ hex: b[6], color: rgb(b[6]), tile: b[7], layer: b[8] || null }] : [])], quarters));
+export const finish = (boxes, quarters) => boxes.map(b => turnBox([...b.slice(0, 6).map(v => v / 16), ...(b.length > 6 ? [{ hex: b[6], color: rgb(b[6]), tile: b[7], layer: b[8] || null }] : [])], quarters));
 function around(boxes) {
     const low = i => Math.min(...boxes.map(b => b[i])), high = i => Math.max(...boxes.map(b => b[i]));
     return [[low(0), low(1), low(2), high(3), Math.min(16, high(4)), high(5)]];

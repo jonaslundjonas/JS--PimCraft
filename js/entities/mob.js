@@ -296,6 +296,11 @@ export class Mob {
     standOn(block, dt) {
         if (!block) return;
         if (block.bouncy) { this.velocity.y = 12; this.onGround = false; }
+        if (block.machine?.launch) {
+            this.mobs.onSpring(this.pos);
+            this.velocity.y = block.machine.launch / Math.sqrt(Math.max(1, this.mass * 0.8));     // heavy ones not quite so high
+            this.onGround = false;
+        }
     }
 
     think() {}

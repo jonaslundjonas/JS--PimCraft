@@ -89,7 +89,7 @@ export class Inventory {
         const { button, label, help, block } = this.item;
         button.classList.add('selected');
         if (this.open) button.scrollIntoView({ block: 'nearest' });
-        const note = help ? help.toLowerCase() : block && block.use ? HELP[block.use] : block && block.food ? eatersOf(block.food) : block && block.animal && !this.isBuild() ? 'can be placed in Build mode' : '';
+        const note = help ? help.toLowerCase() : block && block.help ? block.help : block && block.use ? HELP[block.use] : block && block.food ? eatersOf(block.food) : block && block.animal && !this.isBuild() ? 'can be placed in Build mode' : '';
         $('inventory-name').innerText = note ? `${label}: ${note}` : label;
     }
 

@@ -91,11 +91,12 @@ function plantFor(roll, meadow, flora, season) {
 }
 
 // One flat rectangle: corners given as in FACES, but anywhere inside the block.
-function addFace(o, face, tile, x, y, z, box, uv, shade, color) {
+// rise: slopes up one block to that direction.
+function addFace(o, face, tile, x, y, z, box, uv, shade, color, rise) {
     const v = o.pos.length / 3;
     for (const p of face.c) {
         const px = p[0] ? box[3] : box[0], py = p[1] ? box[4] : box[1], pz = p[2] ? box[5] : box[2];
-        o.pos.push(x + px, y + py, z + pz);
+        o.pos.push(x + px, y + py + (rise === undefined ? 0 : [1 - pz, px, pz, 1 - px][rise]), z + pz);
         o.nor.push(face.n[0], face.n[1], face.n[2]);
         // Without its own picture part, a box shows the part of the tile it covers.
         let s, t;                               // never into the next tile
@@ -126,12 +127,12 @@ function addShape(out, block, textures, x, y, z, here, color) {
             const face = FACES[f];
             const axis = face.n.findIndex(v => v !== 0);
             const edge = face.n[axis] > 0 ? box[axis + 3] === 1 : box[axis] === 0;
-            if (edge) {
+            if (edge && paint?.rise === undefined) {
                 const next = padded[here + face.step];
                 if (FULL[next] || (next === block.id && block.kind === 'window')) continue;
             }
             const shade = face.n[1] < 0 ? 0.7 : face.n[1] > 0 ? 1 : 0.92;
-            addFace(o, face, textures.uv[paint ? paint.tile : block.faces[f]], x, y, z, box, block.faceUV, shade, paint ? paint.color : color);
+            addFace(o, face, textures.uv[paint ? paint.tile : block.faces[f]], x, y, z, box, block.faceUV, shade, paint ? paint.color : color, paint?.rise);
         }
     }
 }
@@ -193,9 +194,14 @@ function addLiquid(o, block, x, y, z, world, wx, wy, wz) {
 
 // Builds one mesh per layer for a 16x16x16 section, with hidden faces left out.
 export function buildSection(world, chunk, sy, textures, deep) {
-    const data = chunk.sections.get(sy);
+    let data = chunk.sections.get(sy);
     if (!data) return [];
     const y0 = sy * S;
+    // What turns on a turntable is drawn there, not here.
+    if (world.spinners.some(t => t.x + 6 >= chunk.x0 && t.x - 6 < chunk.x0 + S && t.z + 6 >= chunk.z0 && t.z - 6 < chunk.z0 + S && t.y < y0 + S + 1)) {
+        world = world.still;
+        data = data.map((id, i) => id && world.get(chunk.x0 + i % S, y0 + Math.floor(i / (S * S)), chunk.z0 + Math.floor(i / S) % S));
+    }
     const { terrain } = world;
     const season = SEASONS[world.season];
     const tints = chunk.tints(terrain);
