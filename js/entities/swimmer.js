@@ -14,6 +14,7 @@ export class Swimmer extends Mob {
         this.speed = speed;
         this.fleeSpeed = fleeSpeed;
         this.fleeFrom = fleeFrom;               // how close you can get before it swims off
+        this.friendly = true;
         this.kept = false;
         this.heading = Math.random() * Math.PI * 2;     // where it is going
         this.wish = this.heading;                       // where it would like to go

@@ -7,7 +7,8 @@ const LOOK_AHEAD = 0.9;
 export class Animal extends Mob {
     constructor(world, x, y, z, { food, speed = 1.3, legs = null, ...body }) {
         super(world, x, y, z, { health: MOBS.animals[food.animal].health, ...body });
-        this.food = food.name;                  // the power-up it leaves behind
+        this.food = food.name;                  // the power-up it leaves behind, or null
+        this.friendly = true;
         this.voice = food.animal;
         this.speed = speed;
         this.legParts = [];

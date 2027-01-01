@@ -243,6 +243,47 @@ export const SOUNDS = {
             mouth: [[800, 1500, 2900], [980, 1700, 3100], [800, 1400, 2800]], shape: [0, 1, 0.8, 0] }).finish();
     }),
 
+    dachshund: many(4, 0.42, () => {
+        // One or two short barks.
+        const s = new Sound(0.75), n = Math.random() < 0.6 ? 2 : 1, f = rnd(330, 400);
+        for (let i = 0; i < n; i++) s.voice({ at: i * 0.26, seconds: 0.17, level: 1, pitch: [f * 0.9, f * 1.55, f * 0.75], breath: 0.3, rough: 0.07,
+            mouth: [[450, 1100, 2400], [900, 1600, 2900], [480, 1000, 2400]], shape: [0, 1, 0.5, 0] });
+        return s.finish();
+    }),
+    cat: many(4, 0.36, () => {
+        const f = rnd(480, 580);
+        return new Sound(0.95).voice({ seconds: rnd(0.6, 0.85), level: 1, pitch: [f * 0.85, f * 1.25, f * 1.2, f * 0.8], breath: 0.06, vibrato: 0.012, speed: 7,
+            mouth: [[320, 2100, 3000], [850, 1700, 2900], [750, 1400, 2800], [380, 900, 2500]], shape: [0, 0.8, 1, 0.6, 0] }).finish();
+    }),
+
+    // --- Fireworks, crossbow and dragon ---
+    rocket: many(3, 0.42, () => new Sound(1.1)
+        .noise({ seconds: 0.12, level: 1, type: 'low', from: 900, to: 300 })
+        .noise({ at: 0.02, seconds: 1, level: 0.8, type: 'band', from: 1400, to: 4200, narrow: 1.4, attack: 0.05, curve: 1.1 })
+        .tone({ at: 0.05, seconds: 0.95, level: 0.3, pitch: [700, 1500, 2300], vibrato: 0.02, speed: 24, curve: 1.2 }).finish()),
+    burst: many(4, 0.75, () => {
+        // A dull boom high up, and then the crackling.
+        const s = new Sound(1.9).tone({ seconds: 0.5, level: 1.4, pitch: [rnd(130, 160), 62, 40], curve: 2, drive: 1 })
+            .noise({ seconds: 1, level: 1.4, type: 'low', from: 1500, to: 90, curve: 2.4 });
+        return s.noise({ at: 0.25, seconds: 1.5, level: 1.1, type: 'high', from: 3200, grain: 0.006, curve: 0.9, attack: 0.15 }).press(1.5).finish();
+    }),
+    crossbow: many(3, 0.55, () => new Sound(0.4)
+        .struck([[170, 0.16, 1], [420, 0.09, 0.7], [1130, 0.05, 0.5]], { bend: 0.25 })
+        .noise({ seconds: 0.22, level: 0.6, type: 'band', from: 2600, to: 700, narrow: 1.5 }).finish()),
+    thud: many(3, 0.45, () => impact(new Sound(0.25), MATERIALS.wood, { power: 0.8 }).finish()),
+    clang: many(3, 0.5, () => new Sound(0.6).struck([[610, 0.35, 0.8], [1480, 0.3, 0.6], [2730, 0.2, 0.4], [4100, 0.12, 0.25]], { vary: 0.06 }).finish()),
+    roar: many(2, 0.95, () => new Sound(3)
+        .voice({ seconds: 2.7, level: 1, pitch: [52, 92, 78, 60, 38], breath: 0.6, rough: 0.12, tremble: 0.45, speed: 23,
+            mouth: [[300, 800, 2000], [760, 1350, 2600], [640, 1150, 2400], [320, 800, 2000]], shape: [0, 1, 1, 0.8, 0.5, 0] })
+        .noise({ seconds: 2.6, level: 0.9, type: 'low', from: 900, to: 160, attack: 0.25, curve: 1.1 })
+        .tone({ seconds: 2.2, level: 0.6, pitch: [44, 62, 34], attack: 0.15, drive: 2 }).press(1.8).finish(1)),
+    flame: many(2, 0.9, () => new Sound(2)
+        .noise({ seconds: 1.9, level: 1.5, type: 'low', from: 500, to: 1500, attack: 0.12, curve: 0.9 })
+        .noise({ seconds: 1.8, level: 0.8, type: 'band', from: 1900, grain: 0.06, attack: 0.1, curve: 0.8 })
+        .tone({ seconds: 1.5, level: 0.5, pitch: [70, 52], curve: 0.9 }).press(1.5).finish()),
+    flap: many(3, 0.5, () => new Sound(0.55).noise({ seconds: 0.5, level: 1.2, type: 'low', from: 260, to: 90, attack: 0.1, curve: 1.3 })
+        .noise({ seconds: 0.3, level: 0.3, type: 'band', from: 700, to: 300, attack: 0.08 }).finish()),
+
     // --- Enemies ---
     hop: many(3, 0.12, () => impact(new Sound(0.15), MATERIALS.grass, { power: 0.35 }).finish()),
     squish: many(4, 0.4, () => new Sound(0.35)

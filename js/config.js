@@ -60,11 +60,16 @@ export const MOBS = {
     golem:  { max: 1, after: 200, spawnPerSecond: 0.04, despawn: 80, health: 16, damage: 25 },
     king:   { health: 40, damage: 20, despawn: 150, bunniesNeeded: 10 },
 
+    // after: seconds before it hunts. sees, loses: blocks. An arrow takes 3, so it needs 30 hits.
+    // fry: so close that it is nearly over; burn: further away in the flames; ball: a fireball.
+    dragon: { health: 90, after: 40, sees: 55, loses: 95, home: 150, reach: 20, close: 13, fry: 45, burn: 20, ball: 14 },
+
     // Friendly animals. Wild ones live in both modes, fish in every lake.
     animals: {
         cow: { health: 4 }, pig: { health: 3 }, sheep: { health: 3 }, llama: { health: 4 },
         chicken: { health: 1 }, rabbit: { health: 1 }, fish: { health: 1 }, frog: { health: 1 },
-        turtle: { health: 3 }, panda: { health: 4 }, monkey: { health: 2 }
+        turtle: { health: 3 }, panda: { health: 4 }, monkey: { health: 2 },
+        dachshund: { health: 8 }, cat: { health: 6 }
     },
     wildAnimals: 9,
     wildFish: 9,

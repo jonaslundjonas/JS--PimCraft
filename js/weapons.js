@@ -1,10 +1,10 @@
 // To add a weapon: add one entry. kind decides what it does:
 //   tool   mines blocks and hits one creature; mines says how:
 //          one block, a tree, soft ground 3 wide, everything 3 wide, or liquid;
-//          fish, wand, paint, hook and light are explained in help
+//          fish, wand, paint, hook, light and rocket are explained in help
 //   melee  hits one creature
 //   smash  hits every creature around the point of impact
-//   shoot  fires a carrot        throw  lobs a bomb
+//   shoot  fires what shot says        throw  lobs a bomb
 // parts: [color, width, height, depth, x, y, z, rotation around z]
 export const WEAPONS = [
     {
@@ -40,9 +40,10 @@ export const WEAPONS = [
     },
     {
         label: 'Bucket', kind: 'tool', mines: 'liquid', damage: 1, reach: 4, cooldown: 0.25, push: 6, up: 3,
+        help: 'TAKES WATER OR LAVA. USE IT AGAIN TO POUR IT OUT',
         parts: [
             [0xAEB6C2, 0.24, 0.24, 0.24, 0, 0.06, 0], [0xD8DCE2, 0.28, 0.05, 0.28, 0, 0.19, 0],
-            [0x2F7FE0, 0.2, 0.02, 0.2, 0, 0.21, 0], [0x5B616C, 0.02, 0.18, 0.02, 0.13, 0.28, 0],
+            [0x3E434C, 0.2, 0.02, 0.2, 0, 0.21, 0], [0x5B616C, 0.02, 0.18, 0.02, 0.13, 0.28, 0],
             [0x5B616C, 0.02, 0.18, 0.02, -0.13, 0.28, 0], [0x5B616C, 0.28, 0.02, 0.02, 0, 0.37, 0]
         ]
     },
@@ -106,7 +107,7 @@ export const WEAPONS = [
         ]
     },
     {
-        label: 'Carrot Blaster', kind: 'shoot', damage: 2, speed: 32, cooldown: 0.4, push: 6, up: 3,
+        label: 'Carrot Blaster', kind: 'shoot', shot: 'carrot', damage: 2, speed: 32, cooldown: 0.4, push: 6, up: 3,
         parts: [
             [0x3F7D3A, 0.1, 0.12, 0.5, 0, 0.08, 0], [0xFF8C00, 0.07, 0.07, 0.2, 0, 0.08, -0.32],
             [0x5C4033, 0.06, 0.2, 0.08, 0, -0.06, 0.12], [0x2D5A27, 0.05, 0.12, 0.05, 0, 0.2, 0.05]
@@ -117,6 +118,25 @@ export const WEAPONS = [
         parts: [
             [0xD22B2B, 0.2, 0.18, 0.2, 0, 0.05, 0], [0xFFFFFF, 0.06, 0.185, 0.205, 0, 0.05, 0],
             [0xFFF3B0, 0.22, 0.08, 0.22, 0, 0.17, 0], [0x222222, 0.025, 0.1, 0.025, 0.04, 0.25, 0]
+        ]
+    },
+    {
+        label: 'Crossbow', kind: 'shoot', shot: 'arrow', damage: 3, speed: 62, cooldown: 0.8, push: 5, up: 2, pierces: true,
+        help: 'ARROWS FLY FAR. NOTHING ELSE HURTS THE DRAGON',
+        parts: [
+            [0x6B4A2E, 0.08, 0.09, 0.62, 0, 0.06, 0.02], [0x5C4033, 0.07, 0.2, 0.09, 0, -0.07, 0.18],
+            [0x8A5A34, 0.32, 0.05, 0.07, 0, 0.09, -0.24], [0x8A5A34, 0.16, 0.05, 0.07, 0.2, 0.09, -0.2],
+            [0x8A5A34, 0.16, 0.05, 0.07, -0.2, 0.09, -0.2], [0xF4F4F4, 0.52, 0.012, 0.012, 0, 0.1, -0.1],
+            [0xC4CCD6, 0.1, 0.06, 0.08, 0, 0.1, -0.3], [0xE8D9B0, 0.025, 0.025, 0.5, 0, 0.13, -0.14], [0xC4CCD6, 0.05, 0.05, 0.08, 0, 0.13, -0.42]
+        ]
+    },
+    {
+        label: 'Fireworks', kind: 'tool', mines: 'rocket', damage: 1, reach: 4, cooldown: 0.45, push: 6, up: 3,
+        help: 'SENDS UP A ROCKET. LOOK UP TO AIM IT',
+        parts: [
+            [0xD22B2B, 0.12, 0.3, 0.12, 0, 0.12, 0], [0xFFFFFF, 0.125, 0.05, 0.125, 0, 0.06, 0], [0xFFFFFF, 0.125, 0.05, 0.125, 0, 0.18, 0],
+            [0xF2B90F, 0.16, 0.05, 0.16, 0, 0.29, 0], [0x2F6FB0, 0.1, 0.07, 0.1, 0, 0.35, 0], [0x2F6FB0, 0.05, 0.06, 0.05, 0, 0.41, 0],
+            [0xB8864B, 0.025, 0.5, 0.025, 0.07, -0.14, 0]
         ]
     }
 ];
@@ -154,6 +174,11 @@ export class WeaponRack {
         this.models.forEach((m, i) => { m.visible = i === this.index; });
         this.pose(0);
         this.onChange(this.current);
+    }
+
+    // Shows what is in the bucket.
+    fillBucket(color) {
+        this.models[WEAPONS.findIndex(w => w.mines === 'liquid')].children[2].material.color.setHex(color);
     }
 
     step(by) { this.select(this.index + by); }

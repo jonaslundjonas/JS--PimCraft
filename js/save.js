@@ -7,7 +7,7 @@ import { DIFFICULTY, MOBS, PLAYER } from './config.js';
 // Version 4: adds generation, which says how the landscape is made.
 const VERSION = 4;
 
-export function createSave(world, player, { build = false, season = 'summer', difficulty = 'normal', animals = [] } = {}) {
+export function createSave(world, player, { build = false, season = 'summer', difficulty = 'normal', dragonSlain = false, animals = [] } = {}) {
     const mods = {};
     for (const [chunk, edits] of world.edits) {
         mods[chunk] = [...edits].map(([key, id]) => [key, blockName(id)]);
@@ -20,6 +20,7 @@ export function createSave(world, player, { build = false, season = 'summer', di
         mode: build ? 'build' : 'adventure',
         season,
         difficulty,
+        dragonSlain,
         animals,
         player: {
             position: { x: eye.x, y: eye.y, z: eye.z },
@@ -90,6 +91,7 @@ export function readSave(text) {
         seed, generation, edits, noTrees,
         build: data.mode === 'build',
         difficulty: Object.keys(DIFFICULTY).includes(data.difficulty) ? data.difficulty : null,
+        dragonSlain: data.dragonSlain === true,
         season: SEASON_NAMES.includes(data.season) ? data.season : null,
         animals: (Array.isArray(data.animals) ? data.animals : []).filter(a => Array.isArray(a) && a[0] in MOBS.animals
             && a.slice(1, 4).length === 3 && a.slice(1, 4).every(Number.isFinite)).slice(0, MOBS.maxPlaced),

@@ -258,6 +258,8 @@ export class Mob {
             new THREE.Vector3(this.pos.x + w, this.pos.y + this.height, this.pos.z + w));
     }
 
+    hitBoxes() { return [this.hitBox()]; }      // big creatures have more than one
+
     takeHit(damage, direction, push, up) {
         this.health -= damage;
         if (direction) {

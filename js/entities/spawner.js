@@ -12,9 +12,11 @@ import { Chicken, Cow, Frog, Llama, Pig, Rabbit, Sheep } from './farm.js';
 import { Fish } from './fish.js';
 import { Turtle } from './turtle.js';
 import { Monkey, Panda } from './jungle.js';
+import { Cat, Dachshund, findSpot } from './pets.js';
+import { Dragon } from './dragon.js';
 
 // Friendly animals. The names are used in saves and in the inventory.
-export const ANIMALS = { cow: Cow, pig: Pig, sheep: Sheep, chicken: Chicken, rabbit: Rabbit, llama: Llama, frog: Frog, fish: Fish, turtle: Turtle, panda: Panda, monkey: Monkey };
+export const ANIMALS = { cow: Cow, pig: Pig, sheep: Sheep, chicken: Chicken, rabbit: Rabbit, llama: Llama, frog: Frog, fish: Fish, turtle: Turtle, panda: Panda, monkey: Monkey, dachshund: Dachshund, cat: Cat };
 const ANIMAL_NAME = new Map(Object.entries(ANIMALS).map(([name, type]) => [type, name]));
 // Who lives where; other places have a bit of everything.
 const HOMES = {
@@ -51,10 +53,27 @@ export class Mobs {
         this.onKing = () => {};
         this.onVoice = () => {};        // (mob)
         this.onSound = () => {};        // (name, position)
+        this.onRoar = () => {};         // (dragon)
+        this.onPet = () => {};          // (pet), when it comes to you
+        this.sparks = null;             // for dragon fire
+        this.petsDue = [];              // friends that still have to arrive
+        this.petTimer = 0;
+        this.newDragon();
     }
 
     get wild() { return this.list.filter(m => ANIMAL_NAME.has(m.constructor) && !m.kept); }
     get placed() { return this.list.filter(m => m.kept); }
+
+    get dragon() { return this.list.find(m => m instanceof Dragon) || null; }
+
+    // A world has one dragon. Its wounds stay when you have to start again.
+    newDragon(slain = false) { this.dragonState = { slain, health: null }; }
+
+    // One of each comes to you, unless it is already here.
+    callPets() {
+        this.petsDue = ['dachshund', 'cat'].filter(name => !this.list.some(m => m instanceof ANIMALS[name]));
+        this.petTimer = 1;
+    }
 
     count(type) { return this.list.filter(m => m.constructor === type).length; }
     get bunnyCount() { return this.count(Bunny); }
@@ -63,6 +82,7 @@ export class Mobs {
 
     // Animals you placed can stay, for example when only the mode changes.
     clear(keepPlaced = false) {
+        if (this.dragon) this.dragonState.health = this.dragon.health / this.dragon.maxHealth;
         const stay = keepPlaced ? this.placed : [];
         this.list.forEach(m => { if (!stay.includes(m)) m.dispose(); });
         this.list = stay;
@@ -161,14 +181,16 @@ export class Mobs {
     }
 
     // Every way to hurt a creature ends up here.
-    hurt(mob, damage, direction = null, push = 0, up = 0) {
-        if (mob.health <= 0 || !this.list.includes(mob)) return;
+    // pierces: an arrow, the only thing that gets through a dragon's scales.
+    hurt(mob, damage, direction = null, push = 0, up = 0, pierces = false) {
+        if (mob.health <= 0 || !this.list.includes(mob) || (mob.armored && !pierces)) return;
         mob.takeHit(damage, direction, push, up);
         if (mob.health > 0) return;
         this.remove(mob);
         this.onKill(mob);
         if (mob instanceof BunnyKing) this.hunted = 0;
         if (mob.constructor === Bunny) this.hunted++;
+        if (mob instanceof Dragon) this.dragonState.slain = true;
     }
 
     // Hurts everything within a radius, pushing it away from the center.
@@ -193,11 +215,18 @@ export class Mobs {
             if (wild.length - fish - turtles < MOBS.wildAnimals) this.spawnWild(player);
         }
 
+        this.bringPets(dt, player);
         for (const mob of [...this.list]) {
             if (mob.health <= 0) continue;
+            if (mob.roams) {
+                mob.update(dt, player);
+                if (player.health <= 0) return;
+                continue;
+            }
             const loaded = this.world.isLoaded(Math.floor(mob.pos.x), Math.floor(mob.pos.z));
             // Placed animals wait, asleep and unseen, until you come back.
             if (mob.kept) mob.mesh.visible = loaded;
+            if (mob.pet && (!loaded || mob.pos.y < -60)) { mob.rejoin(player); continue; }
             if (mob.kept && !loaded) continue;
             const limit = DESPAWN.get(mob.constructor) || MOBS.animalDespawn;
             if (mob.pos.y < -60 || !loaded || (!mob.kept && mob.distanceTo(player.pos) > limit)) {
@@ -209,8 +238,31 @@ export class Mobs {
         }
     }
 
+    bringPets(dt, player) {
+        if (!this.petsDue.length || (this.petTimer -= dt) > 0) return;
+        this.petTimer = 0.6;
+        const pet = new ANIMALS[this.petsDue[0]](this.world, 0, 0, 0);
+        const spot = player.onGround && pet.canFollow(player) && findSpot(this.world, player, pet.half, pet.height, pet.side);
+        if (!spot) { pet.dispose(); return; }
+        pet.pos.set(...spot);
+        this.petsDue.shift();
+        this.add(pet);
+        this.onPet(pet);
+    }
+
+    bringDragon() {
+        const { seed } = this.world.terrain;
+        const angle = ((seed.x * 7 + seed.z * 13) % 360) / 180 * Math.PI, r = MOBS.dragon.home;
+        const x = Math.cos(angle) * r, z = Math.sin(angle) * r;
+        const dragon = new Dragon(this.world, new THREE.Vector3(x, this.world.terrain.surface(Math.floor(x), Math.floor(z)) + 28, z));
+        dragon.maxHealth = Math.round(dragon.maxHealth * this.level.health);
+        dragon.health = Math.max(1, Math.round(dragon.maxHealth * (this.dragonState.health ?? 1)));
+        this.add(dragon);
+    }
+
     spawnEnemies(dt, player) {
         this.age += dt;
+        if (!this.dragonState.slain && !this.dragon) this.bringDragon();
         for (const { type, rules } of KINDS) {
             if (this.age < rules.after * this.level.wait || Math.random() >= rules.spawnPerSecond * this.level.crowd * dt) continue;
             if (this.count(type) < this.most(type, rules)) this.spawn(type, player);
@@ -218,13 +270,12 @@ export class Mobs {
         if (this.untilKing === 0 && !this.king && this.spawn(BunnyKing, player, 14, 22)) this.onKing();
     }
 
-    // The closest creature hit by a ray, or null.
-    raycast(origin, direction, maxDistance) {
+    // The closest creature hit by a ray, or null. Tools do not hit your pets.
+    raycast(origin, direction, maxDistance, pets = true) {
         const ray = new THREE.Ray(origin, direction);
         const point = new THREE.Vector3();
         let best = null;
-        for (const mob of this.list) {
-            const box = mob.hitBox();
+        for (const mob of this.list) for (const box of mob.pet && !pets ? [] : mob.hitBoxes()) {
             const inside = box.containsPoint(origin);
             if (!inside && !ray.intersectBox(box, point)) continue;
             const distance = inside ? 0 : point.distanceTo(origin);

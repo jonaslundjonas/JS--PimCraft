@@ -7,7 +7,7 @@ const pick = list => list[Math.floor(Math.random() * list.length)];
 // Sits down to eat bamboo, and sometimes rolls head over heels for fun.
 export class Panda extends Animal {
     constructor(world, x, y, z) {
-        super(world, x, y, z, { food: { animal: 'panda', name: 'bamboo' }, height: 1.2, hitWidth: 1.2, half: 0.42, mass: 1.7, speed: 0.95 });
+        super(world, x, y, z, { food: { animal: 'panda', name: null }, height: 1.2, hitWidth: 1.2, half: 0.42, mass: 1.7, speed: 0.95 });
         const white = this.lambert(0xF6F3EC), dark = this.lambert(0x26242A), black = this.basic(0x0A0A0A), shine = this.basic(0xffffff), bamboo = this.lambert(0x6DBB3A), leaf = this.lambert(0x3F8F2E);
         this.part(white, [0.78, 0.68, 0.72], [0, 0.72, -0.24]);
         this.part(dark, [0.8, 0.7, 0.34], [0, 0.72, 0.22]);

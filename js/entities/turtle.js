@@ -7,7 +7,7 @@ const SHELLS = [[0x3F7D3A, 0x2C5A2A], [0x6B7A32, 0x4A5522], [0x8A5E34, 0x5E3E22]
 export class Turtle extends Swimmer {
     constructor(world, x, y, z) {
         super(world, x, y, z, { health: MOBS.animals.turtle.health, height: 0.45, hitWidth: 0.95, half: 0.38, mass: 1.5, speed: 0.75, fleeSpeed: 1.7, fleeFrom: 2.5 });
-        this.food = 'seaweed';
+        this.food = null;
         this.voice = 'turtle';
         this.particleColor = 0x5DB53C;
         const [shell, dark] = SHELLS[Math.floor(Math.random() * SHELLS.length)];

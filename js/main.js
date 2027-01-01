@@ -1,5 +1,5 @@
 import { PHONE, DIFFICULTY, ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, MOBS, PLAYER, POWERUPS, REACH, START_OF_DAY } from './config.js';
-import { AIR, BLOCKS, shapeOf } from './world/blocks.js';
+import { AIR, BLOCKS, ID, shapeOf } from './world/blocks.js';
 import { BIOMES } from './world/terrain.js';
 import { SEASONS, SEASON_NAMES } from './world/seasons.js';
 import { Weather } from './weather.js';
@@ -23,6 +23,7 @@ import { Sky } from './sky.js';
 import { Tnt } from './tnt.js';
 import { History } from './history.js';
 import { Hook } from './hook.js';
+import { Fireworks, Sparks } from './fireworks.js';
 import { Quality } from './quality.js';
 import { Inventory } from './ui/inventory.js';
 import { Hud } from './ui/hud.js';
@@ -32,6 +33,8 @@ import { createSave, downloadSave, readSave } from './save.js';
 
 const KEPT = 'pimcraft-world';             // where a phone keeps the world you are in
 const VIEW = 75;                          // degrees up and down
+const LIGHTER_REACH = 45;
+const FIGHTS = ['one', 'tree', 'soft', 'wide'];    // tools that also hit creatures
 const IN_WATER = ['fish', 'turtle'];      // animals you can put straight into water
 
 class Game {
@@ -66,6 +69,11 @@ class Game {
         this.mobs = new Mobs(this.scene, this.world, this.projectiles);
         this.powerups = new PowerUps(this.scene, this.world);
         this.particles = new Particles(this.scene);
+        this.sparks = new Sparks(this.scene);
+        this.flames = new Sparks(this.scene, { max: 700, glow: false });
+        this.mobs.sparks = this.flames;
+        this.fireworks = new Fireworks(this.world, this.sparks);
+        this.bucket = null;             // what is in it: 'water', 'lava' or nothing
         this.hud = new Hud();
         this.audio = new Audio();
         this.weapons = new WeaponRack(this.camera, tool => this.hud.setWeapon(tool));
@@ -245,7 +253,7 @@ class Game {
             hud.toast(kind.message);
             if (!kind.food) audio.play('boost');
         };
-        projectiles.onFire = (kind, at) => audio.play({ carrot: 'shoot', bomb: 'throw', fireball: 'fire' }[kind], at);
+        projectiles.onFire = (kind, at) => audio.play({ arrow: 'crossbow', carrot: 'shoot', bomb: 'throw', fireball: 'fire' }[kind], at);
         projectiles.onHitMob = (shot, mob, point) => this.strike(mob, shot.weapon, shot.velocity.clone().normalize(), point);
         projectiles.onEnd = (shot, point, block) => {
             if (block && BLOCKS[block.id].blast) this.tnt.light(block.x, block.y, block.z);
@@ -253,7 +261,18 @@ class Game {
                 audio.play('explode', point);
                 this.explode(point, { ...shot.weapon, damage: this.power(shot.weapon), radius: 2.5, self: 15 });
             }
+            else if (shot.kind === 'arrow') { if (block) audio.play('thud', point); }
             else this.particles.burst(point, shot.kind === 'fireball' ? 0xFF8A00 : 0xFF8C00);
+        };
+        this.fireworks.onLaunch = at => audio.play('rocket', at);
+        this.fireworks.onBurst = at => audio.play('burst', this.nearer(at, 16));
+        mobs.onPet = pet => audio.play(pet.voice, pet.pos);
+        mobs.onRoar = dragon => {
+            const away = dragon.distanceTo(player.pos);
+            if (away > 240) return;
+            audio.play('roar', this.nearer(dragon.pos, 6 + away / 9));
+            if (!dragon.hunting) hud.toast(`A DRAGON ROARS ${this.whereIs(dragon.pos)}`);
+            else if (dragon.stateTime < 1) hud.toast('THE DRAGON HAS SEEN YOU!');
         };
         mobs.onKing = () => {
             hud.toast('THE BUNNY KING IS COMING!');
@@ -353,6 +372,8 @@ class Game {
         this.world.edits = new Map();
         this.world.noTrees = new Set();
         this.sky.clock = START_OF_DAY;
+        this.mobs.clear();
+        this.mobs.newDragon();
         this.restart(null, []);
         this.setTitle(true);
         this.keepWorld();
@@ -370,6 +391,9 @@ class Game {
         this.liquids.clear();
         this.tnt.clear();
         this.hook.release();
+        this.fireworks.clear();
+        this.sparks.clear();
+        this.flames.clear();
         this.history.clear();
         this.powerups.clear();
         this.world.unloadAll();
@@ -383,6 +407,7 @@ class Game {
             this.player.unstick();
         }
         this.mobs.restorePlaced(animals);
+        this.mobs.callPets();
         this.applyMode();
         this.sky.update(1, this.player.eye);
         this.world.updateLamps(1, this.player.eye);
@@ -390,7 +415,8 @@ class Game {
 
     describe() {
         return createSave(this.world, this.player, {
-            build: this.build, season: this.season, difficulty: this.difficulty, animals: this.mobs.describePlaced()
+            build: this.build, season: this.season, difficulty: this.difficulty,
+            dragonSlain: this.mobs.dragonState.slain, animals: this.mobs.describePlaced()
         });
     }
 
@@ -413,6 +439,8 @@ class Game {
         this.world.noTrees = data.noTrees;
         if (data.season) this.setSeason(data.season);
         if (data.difficulty) this.setDifficulty(data.difficulty);
+        this.mobs.clear();
+        this.mobs.newDragon(data.dragonSlain);
         this.restart(data.player, data.animals);
         this.menu.message(message, 'good');
         return true;
@@ -443,6 +471,19 @@ class Game {
         setTimeout(() => { if (!this.input.enabled && !this.inventory.open) this.menu.show(); }, 400);
     }
 
+    // Loud things are heard from further away than the rest.
+    nearer(at, distance) {
+        const { eye } = this.player, way = new THREE.Vector3().copy(at).sub(eye);
+        return eye.add(way.clampLength(0, distance));
+    }
+
+    whereIs(at) {
+        const look = this.player.lookDirection, { pos } = this.player;
+        const turn = Math.atan2(at.x - pos.x, at.z - pos.z) - Math.atan2(look.x, look.z);
+        const side = Math.sin(turn), ahead = Math.cos(turn);
+        return Math.abs(side) > Math.abs(ahead) ? (side > 0 ? 'TO YOUR LEFT' : 'TO YOUR RIGHT') : ahead > 0 ? 'AHEAD OF YOU' : 'BEHIND YOU';
+    }
+
     // --- Weapons ---
     use() { this.history.record('use', () => this.useTool()); }
 
@@ -455,7 +496,7 @@ class Game {
         const eye = this.player.eye;
         const look = this.player.lookDirection;
         if (weapon.kind === 'shoot' || weapon.kind === 'throw') {
-            const kind = weapon.kind === 'shoot' ? 'carrot' : 'bomb';
+            const kind = weapon.shot || 'bomb';
             const aim = look.clone();
             if (kind === 'bomb') aim.y += 0.25;
             const from = eye.addScaledVector(look, 0.4);
@@ -466,7 +507,8 @@ class Game {
 
         // A creature can only be hit when no block is in the way.
         const block = this.world.raycast(eye, look, this.reach);
-        const target = this.mobs.raycast(eye, look, Math.min(weapon.reach, block ? block.distance : Infinity));
+        const fights = weapon.kind !== 'tool' || FIGHTS.includes(weapon.mines);
+        const target = fights ? this.mobs.raycast(eye, look, Math.min(weapon.reach, block ? block.distance : Infinity), weapon.kind !== 'tool') : null;
         if (weapon.kind === 'smash') {
             const distance = target ? target.distance : Math.min(block ? block.distance : Infinity, 3);
             const point = eye.addScaledVector(look, distance);
@@ -476,24 +518,34 @@ class Game {
         } else if (target) {
             this.strike(target.mob, weapon, look, target.point);
         } else if (weapon.kind === 'tool') {
-            if (weapon.mines === 'liquid') this.scoop(eye, look, block);
+            if (weapon.mines === 'liquid') this.useBucket(eye, look, block);
+            else if (weapon.mines === 'rocket') this.fireworks.launch(eye.addScaledVector(look, 0.8), look);
+            else if (weapon.mines === 'light') this.igniteFar(eye, look);
             else if (weapon.mines === 'fish') this.angle(eye, look);
             else if (weapon.mines === 'hook') { if (this.hook.shoot(eye, look)) this.audio.play('hook'); }
             else if (!block) return;
             else if (weapon.mines === 'wand') this.extend(block);
             else if (weapon.mines === 'paint') this.paint(block);
-            else if (weapon.mines === 'light') {
-                if (!this.tnt.light(block.x, block.y, block.z)) this.hud.toast('AIM AT TNT');
-            } else this.mine(block, weapon.mines);
+            else this.mine(block, weapon.mines);
         }
     }
 
     power(weapon) { return weapon.damage * (this.player.boosts.power > 0 ? 2 : 1); }
 
     strike(mob, weapon, direction, point) {
+        if (mob.armored && !weapon.pierces) {
+            this.audio.play('clang', point);
+            this.hud.toast('ONLY ARROWS HURT THE DRAGON');
+            return;
+        }
         this.particles.burst(point, mob.particleColor);
         this.audio.play('hit', point);
-        this.mobs.hurt(mob, this.power(weapon), direction, weapon.push, weapon.up);
+        this.mobs.hurt(mob, this.power(weapon), direction, weapon.push, weapon.up, weapon.pierces);
+    }
+
+    igniteFar(eye, look) {
+        const hit = this.world.raycast(eye, look, LIGHTER_REACH);
+        if (!hit || !this.tnt.light(hit.x, hit.y, hit.z)) this.hud.toast('AIM AT TNT');
     }
 
     // Clears a ball of blocks, lights other TNT, hurts creatures, and you if you stand close.
@@ -537,7 +589,8 @@ class Game {
         this.particles.burst(new THREE.Vector3(x, y + mob.height / 2, z), mob.particleColor);
         this.audio.play(mob === this.lastBoss ? 'victory' : 'kill', mob.pos);
         mob.onDeath(this.player);
-        if (mob === this.lastBoss) {
+        if (mob === this.lastDragon) this.dragonDown(mob);
+        else if (mob === this.lastBoss) {
             this.hud.toast('YOU BEAT THE BUNNY KING!');
             ['heart', 'heart', 'shield', 'power'].forEach((name, i) => {
                 const angle = i / 4 * Math.PI * 2;
@@ -545,9 +598,26 @@ class Game {
             });
         } else if (mob.food) {
             this.powerups.drop(mob.food, x, y + 0.5, z, 60, mob.voice === 'fish');
-        } else if (Math.random() < POWERUPS.dropChance) {
+        } else if (mob.pet) {
+            this.hud.toast(`YOUR ${mob.voice.toUpperCase()} IS GONE`);
+        } else if (!mob.friendly && Math.random() < POWERUPS.dropChance) {
             this.powerups.drop(this.powerups.randomName(this.player.health), x, y + 0.5, z, 30);
         }
+    }
+
+    dragonDown(dragon) {
+        const { x, y, z } = dragon.pos;
+        this.hud.toast('YOU DEFEATED THE DRAGON!');
+        for (let i = 0; i < 5; i++) this.fireworks.burst(new THREE.Vector3(x + (i - 2) * 3, y + (i % 2) * 3, z));
+        for (let i = 0; i < 8; i++) {
+            const a = i / 8 * Math.PI * 2;
+            this.fireworks.launch(this.player.pos.clone().add(new THREE.Vector3(Math.cos(a) * 9, 2, Math.sin(a) * 9)), new THREE.Vector3(0, 1, 0), 0.8 + i * 0.12);
+        }
+        ['heart', 'heart', 'heart', 'shield', 'power', 'speed'].forEach((name, i) => {
+            const a = i / 6 * Math.PI * 2;
+            this.powerups.drop(name, x + Math.cos(a) * 2, y + 0.5, z + Math.sin(a) * 2, 90, true);
+        });
+        this.keepWorld();
     }
 
     // --- Mining and building ---
@@ -655,13 +725,44 @@ class Game {
         if (near) this.mobs.hurt(near, 99); else this.hud.toast('NO FISH THERE. TRY CLOSER TO ONE');
     }
 
-    // The bucket takes water or lava away.
-    scoop(eye, look, block) {
-        const hit = this.world.raycast(eye, look, block ? Math.min(this.reach, block.distance) : this.reach, true);
-        if (!hit || !BLOCKS[hit.id].liquid) return;
-        this.world.set(hit.x, hit.y, hit.z, AIR);
-        this.particles.burst(hit.point, BLOCKS[hit.id].color);
+    // An empty bucket takes a source of water or lava; a full one pours it out.
+    // Each needs its own click, or holding the button would do both in turn.
+    useBucket(eye, look, block) {
+        if (this.bucketHeld) return;
+        this.bucketHeld = true;
+        const near = block ? Math.min(this.reach, block.distance) : this.reach;
+        const hit = this.world.raycast(eye, look, near, true);
+        const liquid = hit && BLOCKS[hit.id].liquid;
+        if (liquid && (!this.bucket || this.bucket === liquid)) {
+            const source = this.liquids.sourceOf(liquid, hit.x, hit.y, hit.z);
+            if (!source) { this.hud.toast('THIS COMES FROM A SPRING'); return; }
+            this.liquids.calm = 2.5;
+            this.world.set(...source, AIR);
+            this.particles.burst(hit.point, BLOCKS[hit.id].color);
+            this.setBucket(liquid);
+        } else if (this.bucket && hit) {
+            const at = [hit.x + hit.normal[0], hit.y + hit.normal[1], hit.z + hit.normal[2]];
+            const there = BLOCKS[this.world.get(...at)];
+            if (there && !there.liquid && !there.support) return;
+            this.pour(this.bucket, ...at);
+            this.setBucket(null);
+        } else {
+            this.hud.toast(this.bucket ? 'POINT AT THE GROUND TO POUR' : 'POINT AT WATER OR LAVA');
+            return;
+        }
         this.audio.play('splash', hit.point);
+    }
+
+    setBucket(liquid) {
+        this.bucket = liquid;
+        this.weapons.fillBucket(liquid ? { water: 0x2F7FE0, lava: 0xFF6A00 }[liquid] : 0x3E434C);
+        this.hud.showName(liquid ? `Bucket of ${liquid}` : 'Empty bucket');
+    }
+
+    // Puts down a source; in a hole it goes on until the hole is full.
+    pour(liquid, x, y, z) {
+        this.world.set(x, y, z, ID[liquid]);
+        this.liquids.poured(liquid, x, y, z, this.history.follow());
     }
 
     place() { this.history.record('place', () => this.placeBlock()); }
@@ -701,13 +802,15 @@ class Game {
     inTheWay({ x, y, z, id }) {
         const { player, mobs } = this;
         return bodyInBlock(BLOCKS[id], x, y, z, player.pos, PLAYER.radius, PLAYER.height)
-            || mobs.list.some(m => bodyInBlock(BLOCKS[id], x, y, z, m.pos, m.half, m.height));
+            || mobs.list.some(m => !m.pet && !m.roams && bodyInBlock(BLOCKS[id], x, y, z, m.pos, m.half, m.height));
     }
 
     // Puts blocks in the world, unless somebody is standing there.
     change(cells, sound) {
         if (cells.some(c => this.inTheWay(c))) return;
-        for (const { x, y, z, id } of cells) this.world.set(x, y, z, id);
+        for (const { x, y, z, id } of cells) {
+            if (BLOCKS[id].liquid) this.pour(BLOCKS[id].liquid, x, y, z); else this.world.set(x, y, z, id);
+        }
         const { x, y, z } = cells[0];
         const { material } = BLOCKS[cells[0].id];
         this.audio.play(sound, new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5), sound === 'place' ? material || 'stone' : null);
@@ -769,6 +872,7 @@ class Game {
         this.placeCooldown -= dt;
         const { input, player } = this;
         const using = input.takeUse();
+        if (!using) this.bucketHeld = false;
         if (using && this.useCooldown <= 0) this.use();
         if (input.takePlace() && this.placeCooldown <= 0) this.place();
 
@@ -784,6 +888,9 @@ class Game {
 
         this.powerups.update(dt, player, !this.build);
         this.particles.update(dt);
+        this.fireworks.update(dt);
+        this.sparks.update(dt);
+        this.flames.update(dt);
         const speed = player.onGround ? Math.hypot(player.velocity.x, player.velocity.z) : 0;
         this.weapons.update(dt, using, speed);
         const eye = player.eye;
@@ -837,13 +944,15 @@ class Game {
     }
 
     updateHud() {
-        const boss = this.mobs.king;
-        this.lastBoss = boss;
+        const { king, dragon } = this.mobs;
+        this.lastBoss = king;
+        this.lastDragon = dragon;
+        const boss = dragon && dragon.hunting ? dragon : king;
         this.hud.setBunnies(this.mobs.bunnyCount, this.mobs.untilKing);
         const { terrain } = this.world, p = this.player.pos;
         this.hud.setLand(terrain.biome ? BIOMES[terrain.biome(Math.floor(p.x), Math.floor(p.z))].label : 'Green hills');
         this.hud.setBoosts(this.player.boosts);
-        this.hud.setBoss(boss);
+        this.hud.setBoss(boss, boss && boss === dragon ? 'DRAGON' : 'BUNNY KING');
     }
 
     resize() {

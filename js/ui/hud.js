@@ -55,7 +55,8 @@ export class Hud {
             .map(([name, s]) => `${name.toUpperCase()} ${Math.ceil(s)}`).join('\n'));
     }
 
-    setBoss(boss) {
+    setBoss(boss, name) {
+        if (boss) this.text('boss-name', name);
         const width = boss ? Math.max(0, Math.round(boss.health / boss.maxHealth * 100)) : -1;
         if (width === this.shown.boss) return;
         this.shown.boss = width;

@@ -1,3 +1,5 @@
+import { AIR, BLOCKS } from './world/blocks.js';
+
 const MAX_ACTIONS = 100;
 const TOGETHER = 1500;          // ms; explosions of one chain are undone in one go
 
@@ -27,11 +29,27 @@ export class History {
         }
     }
 
+    // Lets something that takes longer, like a hole filling up, add to the action
+    // that started it, so one undo takes all of it back.
+    follow() {
+        const action = this.current;
+        if (!action) return change => change();
+        return change => {
+            const before = this.current;
+            this.current = action;
+            try { change(); } finally { this.current = before; }
+        };
+    }
+
     // Returns how many blocks were put back.
     undo() {
         const action = this.actions.pop();
         if (!action) return 0;
-        for (let i = action.cells.length - 1; i >= 0; i--) this.world.set(...action.cells[i]);
+        for (let i = action.cells.length - 1; i >= 0; i--) {
+            const [x, y, z, old] = action.cells[i];
+            // Running water is not put back: if its source is still there, it comes by itself.
+            this.world.set(x, y, z, BLOCKS[old]?.level > 0 ? AIR : old);
+        }
         return action.cells.length;
     }
 }
