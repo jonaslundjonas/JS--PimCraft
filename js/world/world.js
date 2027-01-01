@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, DEEP_DISTANCE, DEEP_Y, FIRST_WORLD, GLOW_LIGHTS, RENDER_DISTANCE } from '../config.js';
+import { CHUNK_SIZE, DEEP_DISTANCE, DEEP_Y, FIRST_WORLD, LAMP_RANGE, LAMP_STEPS, RENDER_DISTANCE, VIEW } from '../config.js';
 import { AIR, BLOCKS, ID, liquidHeight, shapeOf } from './blocks.js';
 import { createTerrain, chunkCoord } from './terrain.js';
 import { Chunk } from './chunk.js';
@@ -14,7 +14,7 @@ const RING = [];
 for (let x = -DATA_DISTANCE; x <= DATA_DISTANCE; x++) {
     for (let z = -DATA_DISTANCE; z <= DATA_DISTANCE; z++) {
         const away = Math.max(Math.abs(x), Math.abs(z));
-        RING.push({ x, z, d: x * x + z * z, visible: away <= RENDER_DISTANCE, deep: away <= DEEP_DISTANCE });
+        RING.push({ x, z, away, d: x * x + z * z, deep: away <= DEEP_DISTANCE });
     }
 }
 RING.sort((a, b) => a.d - b.d);
@@ -42,8 +42,10 @@ export class World {
         // number of lights would make the browser rebuild its shaders.
         this.lamps = [];
         this.lampTimer = 0;
-        for (let i = 0; i < GLOW_LIGHTS; i++) {
+        this.lampStep = 0;
+        for (let i = 0; i < LAMP_STEPS[LAMP_STEPS.length - 1]; i++) {
             const lamp = new THREE.PointLight(0xFFFF00, 0, 11);
+            lamp.visible = false;
             scene.add(lamp);
             this.lamps.push(lamp);
         }
@@ -56,14 +58,14 @@ export class World {
     setSeason(season) {
         this.season = season;
         for (const chunk of this.chunks.values()) this.disposeMeshes(chunk);
-        this.pending = true;
+        this.restartWork();
     }
 
     unloadAll() {
         for (const chunk of this.chunks.values()) this.disposeMeshes(chunk);
         this.chunks.clear();
         this.last = null;
-        this.pending = true;
+        this.restartWork();
     }
 
     // --- Blocks ---
@@ -143,13 +145,7 @@ export class World {
     topOf(x, z) {
         const chunk = this.chunkAt(x, z);
         if (!chunk) return this.terrain.height(x, z) + 1;
-        const sections = [...chunk.sections.keys()].sort((a, b) => b - a);
-        for (const sy of sections) {
-            for (let y = sy * CHUNK_SIZE + CHUNK_SIZE - 1; y >= sy * CHUNK_SIZE; y--) {
-                if (chunk.get(x, y, z) !== AIR) return y + 1;
-            }
-        }
-        return this.terrain.height(x, z) + 1;
+        return chunk.top(x, z) ?? this.terrain.height(x, z) + 1;
     }
 
     // An open place to stand near the world's centre, not on top of a tree.
@@ -223,20 +219,44 @@ export class World {
         this.lampTimer -= delta;
         if (this.lampTimer > 0) return;
         this.lampTimer = 0.25;
-        const all = [];
-        for (const chunk of this.chunks.values()) {
-            for (const [x, y, z, id] of chunk.glow.values()) {
-                all.push({ x, y, z, color: BLOCKS[id].light, d: (x - pos.x) ** 2 + (y - pos.y) ** 2 + (z - pos.z) ** 2 });
+        // Only what shines close by; all the others would not reach you anyway.
+        const near = [], limit = LAMP_RANGE * LAMP_RANGE;
+        const cx = chunkCoord(Math.floor(pos.x)), cz = chunkCoord(Math.floor(pos.z));
+        for (let dx = -2; dx <= 2; dx++) {
+            for (let dz = -2; dz <= 2; dz++) {
+                const chunk = this.chunks.get(chunkId(cx + dx, cz + dz));
+                if (!chunk) continue;
+                for (const glow of chunk.glow.values()) {
+                    const d = (glow[0] - pos.x) ** 2 + (glow[1] - pos.y) ** 2 + (glow[2] - pos.z) ** 2;
+                    if (d < limit) near.push({ glow, d });
+                }
             }
         }
-        all.sort((a, b) => a.d - b.d);
+        near.sort((a, b) => a.d - b.d);
+        // Up at once, down only after a while, so it does not go back and forth.
+        let step = LAMP_STEPS.findIndex(n => n >= near.length);
+        if (step < 0) step = LAMP_STEPS.length - 1;
+        this.lampCalm = step < this.lampStep ? (this.lampCalm || 0) + 0.25 : 0;
+        if (step > this.lampStep || this.lampCalm > 4) { this.lampStep = step; this.lampCalm = 0; }
+        const count = LAMP_STEPS[this.lampStep];
         this.lamps.forEach((lamp, i) => {
-            const g = all[i];
+            const g = i < count && near[i];
+            lamp.visible = i < count;
             lamp.intensity = g ? 1.4 * power : 0;
             if (!g) return;
-            lamp.color.setHex(g.color);
-            lamp.position.set(g.x + 0.5, g.y + 0.5, g.z + 0.5);
+            lamp.color.setHex(BLOCKS[g.glow[3]].light);
+            lamp.position.set(g.glow[0] + 0.5, g.glow[1] + 0.5, g.glow[2] + 0.5);
         });
+    }
+
+    // Lets the browser prepare for every number of lamps while the game loads,
+    // or the first torch would make it stop for a moment.
+    warmUp(prepare) {
+        for (const count of [...LAMP_STEPS].reverse()) {
+            this.lamps.forEach((lamp, i) => { lamp.visible = i < count; });
+            prepare();
+        }
+        this.lampStep = 0;
     }
 
     // --- Chunk loading ---
@@ -245,65 +265,100 @@ export class World {
         const cx = chunkCoord(x), cz = chunkCoord(z);
         if (cx !== this.center.cx || cz !== this.center.cz) {
             this.center = { cx, cz };
-            this.pending = true;
+            this.restartWork();
             this.unloadFar(cx, cz);
             this.hideFarCaves(cx, cz);
         }
-        this.rebuildDirty();
+        this.rebuildDirty(budgetMs === Infinity ? Infinity : budgetMs * 2);
         if (!this.pending) return;
 
+        // Small steps, and never more in one frame than there is time for.
         const end = performance.now() + budgetMs;
-        for (const r of RING) {
-            this.loadData(cx + r.x, cz + r.z);
-            if (r.visible) {
-                const chunk = this.chunks.get(chunkId(cx + r.x, cz + r.z));
-                if (!chunk.meshed) this.buildPart(chunk, false);
-                if (r.deep && !chunk.deepMeshed) this.buildPart(chunk, true);
-            }
-            // The 3x3 chunks around the player are always loaded in full.
-            if (r.d > 2 && performance.now() > end) return;
+        this.work ||= this.steps(cx, cz);
+        for (;;) {
+            const { value: needed, done } = this.work.next();
+            if (done) { this.pending = false; this.work = null; return; }
+            if (!needed && performance.now() > end) return;
         }
-        this.pending = false;
     }
 
-    loadData(cx, cz) {
-        const id = chunkId(cx, cz);
-        if (this.chunks.has(id)) return;
-        const chunk = new Chunk(cx, cz);
-        chunk.generate(this.terrain, this.edits.get(`${cx},${cz}`), this.noTrees);
-        this.chunks.set(id, chunk);
+    // Nearest first. Gives true while it works on the chunks right around you.
+    *steps(cx, cz) {
+        for (const r of RING) {
+            const needed = r.d <= 2;
+            const load = function* (x, z) {
+                if (this.chunks.has(chunkId(x, z))) return;
+                const chunk = new Chunk(x, z);
+                this.terrain.fill(chunk);
+                yield needed;
+                chunk.finish(this.terrain, this.edits.get(`${x},${z}`), this.noTrees);
+                this.chunks.set(chunkId(x, z), chunk);
+                yield needed;
+            }.bind(this);
+            yield* load(cx + r.x, cz + r.z);
+            if (r.away > VIEW.distance) continue;
+            const chunk = this.chunks.get(chunkId(cx + r.x, cz + r.z));
+            const deep = r.deep && !chunk.deepMeshed;
+            if (!chunk.meshed || deep) {
+                for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) yield* load(chunk.cx + dx, chunk.cz + dz);
+                for (const sy of chunk.sections.keys()) if (isDeep(sy) ? deep : !chunk.meshed) chunk.queue.push(sy);
+                chunk.meshed = true;
+                if (deep) chunk.deepMeshed = true;
+            }
+            while (chunk.queue.length) {
+                this.buildSection(chunk, chunk.queue.pop());
+                yield needed;
+            }
+        }
+    }
+
+    // See less far, when the computer cannot keep up.
+    setView(distance) {
+        VIEW.distance = distance;
+        for (const chunk of this.chunks.values()) {
+            const away = Math.max(Math.abs(chunk.cx - this.center.cx), Math.abs(chunk.cz - this.center.cz));
+            if (away > distance) this.disposeMeshes(chunk);
+        }
+        this.restartWork();
+    }
+
+    restartWork() { this.pending = true; this.work = null; }
+
+    // above: you are in the open, where only the caves right under you could show.
+    setAbove(above) {
+        if (above === this.above) return;
+        this.above = above;
+        this.hideFarCaves(this.center.cx, this.center.cz);
     }
 
     // Caves you walked away from stay in memory, but are not drawn.
     hideFarCaves(cx, cz) {
         for (const chunk of this.chunks.values()) {
             if (!chunk.deepMeshed) continue;
-            const near = Math.max(Math.abs(chunk.cx - cx), Math.abs(chunk.cz - cz)) <= DEEP_DISTANCE;
+            const near = Math.max(Math.abs(chunk.cx - cx), Math.abs(chunk.cz - cz)) <= (this.above ? 1 : DEEP_DISTANCE);
             for (const [sy, meshes] of chunk.meshes) if (isDeep(sy)) meshes.forEach(m => { m.visible = near; });
         }
-    }
-
-    buildPart(chunk, deep) {
-        const { cx, cz } = chunk;
-        for (let dx = -1; dx <= 1; dx++) {
-            for (let dz = -1; dz <= 1; dz++) this.loadData(cx + dx, cz + dz);
-        }
-        if (deep) chunk.deepMeshed = true; else chunk.meshed = true;
-        for (const sy of chunk.sections.keys()) if (isDeep(sy) === deep) this.buildSection(chunk, sy);
     }
 
     buildSection(chunk, sy) {
         this.disposeSection(chunk, sy);
         const meshes = buildSection(this, chunk, sy, this.textures, isDeep(sy));
-        for (const mesh of meshes) this.group.add(mesh);
+        const far = this.above && isDeep(sy) && Math.max(Math.abs(chunk.cx - this.center.cx), Math.abs(chunk.cz - this.center.cz)) > 1;
+        for (const mesh of meshes) { mesh.visible = !far; this.group.add(mesh); }
         chunk.meshes.set(sy, meshes);
     }
 
-    rebuildDirty() {
+    // What you changed is shown at once; a flood can take a few frames.
+    rebuildDirty(budgetMs = Infinity) {
+        let end = 0;
         for (const chunk of this.chunks.values()) {
             if (!chunk.dirty.size) continue;
-            for (const sy of chunk.dirty) this.buildSection(chunk, sy);
-            chunk.dirty.clear();
+            end ||= performance.now() + budgetMs;
+            for (const sy of chunk.dirty) {
+                chunk.dirty.delete(sy);
+                this.buildSection(chunk, sy);
+                if (performance.now() > end) return;
+            }
         }
     }
 
@@ -328,6 +383,8 @@ export class World {
     disposeMeshes(chunk) {
         for (const sy of [...chunk.meshes.keys()]) this.disposeSection(chunk, sy);
         chunk.meshed = chunk.deepMeshed = false;
+        chunk.queue = [];
+        chunk.dirty.clear();
     }
 }
 

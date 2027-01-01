@@ -80,6 +80,7 @@ export class Mob {
     dispose() {
         if (this.mesh.parent) this.mesh.parent.remove(this.mesh);
         this.materials.forEach(m => m.dispose());
+        this.baked?.forEach(g => g.dispose());
     }
 
     // --- Movement helpers ---

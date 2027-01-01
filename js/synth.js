@@ -124,7 +124,7 @@ export class Sound {
         middle /= data.length;
         for (let i = 0; i < data.length; i++) { data[i] -= middle; top = Math.max(top, Math.abs(data[i])); }
         const gain = top > 0 ? peak / top : 0, tail = Math.min(data.length, 400);
-        for (let i = 0; i < data.length; i++) data[i] *= gain * Math.min(1, (data.length - i) / tail) * Math.min(1, i / 20);
+        for (let i = 0; i < data.length; i++) data[i] *= gain * Math.min(1, (data.length - i) / tail) * Math.min(1, i / 60);
         return data;
     }
 }

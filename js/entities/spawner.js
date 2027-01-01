@@ -14,6 +14,7 @@ import { Turtle } from './turtle.js';
 import { Monkey, Panda } from './jungle.js';
 import { Cat, Dachshund, findSpot } from './pets.js';
 import { Dragon } from './dragon.js';
+import { bake } from './bake.js';
 
 // Friendly animals. The names are used in saves and in the inventory.
 export const ANIMALS = { cow: Cow, pig: Pig, sheep: Sheep, chicken: Chicken, rabbit: Rabbit, llama: Llama, frog: Frog, fish: Fish, turtle: Turtle, panda: Panda, monkey: Monkey, dachshund: Dachshund, cat: Cat };
@@ -104,6 +105,7 @@ export class Mobs {
 
     add(mob) {
         mob.mobs = this;
+        bake(mob);
         this.scene.add(mob.mesh);
         this.list.push(mob);
         return mob;

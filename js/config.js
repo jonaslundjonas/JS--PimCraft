@@ -3,6 +3,7 @@ export const CHUNK_SIZE = 16;
 // Phones and tablets: fingers instead of a mouse, and less power.
 export const PHONE = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
 export const RENDER_DISTANCE = PHONE ? 4 : 5;      // chunks in every direction
+export const VIEW = { distance: RENDER_DISTANCE };  // gets smaller when the computer cannot keep up
 export const DEEP_DISTANCE = 3;        // deep caves are only drawn this close, in chunks
 export const DEEP_Y = -16;             // below this counts as deep
 export const WORLD_BOTTOM = -50;       // lowest generated layer
@@ -10,7 +11,7 @@ export const WORLD_BOTTOM = -50;       // lowest generated layer
 export const FIRST_WORLD = { x: 125245, z: 308035 };
 export const SEA_LEVEL = 0;             // lakes are filled up to here
 export const VOID_Y = -100;            // below this you have fallen out of the world
-export const CHUNK_BUDGET_MS = 5;      // max time per frame spent loading chunks
+export const CHUNK_BUDGET_MS = PHONE ? 3 : 4;      // max time per frame spent loading chunks
 
 export const GRAVITY = 30;
 
@@ -90,7 +91,11 @@ export const POWERUPS = {
 
 export const GAMEPAD = { deadZone: 0.18, lookSpeed: 3 };
 
-export const GLOW_LIGHTS = 16;         // nearest glowstones that light their surroundings
-export const SHADOW_RANGE = 60;
+// How many lamps can light the land at once. Every lamp makes every corner of
+// the world more work, so none are used when there is nothing shining near you.
+export const LAMP_STEPS = PHONE ? [0, 4] : [0, 4, 16];
+export const LAMP_RANGE = 26;
+export const SHADOW_RANGE = PHONE ? 34 : 60;
+export const SHADOWS_PER_SECOND = PHONE ? 12 : 30;
 export const DAY_SECONDS = 600;         // a full day and night
 export const START_OF_DAY = 0.1;        // 0 is sunrise, 0.3 is noon, 0.6 is sunset

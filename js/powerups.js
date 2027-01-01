@@ -1,4 +1,5 @@
 import { POWERUPS } from './config.js';
+import { glue } from './entities/bake.js';
 
 // To add a power-up: add one entry. weight is how often it appears.
 // parts: [color, width, height, depth, x, y, z]
@@ -52,12 +53,14 @@ export class PowerUps {
         this.onPickup = () => {};       // (kind)
         this.models = {};
         for (const name of NAMES) {
-            this.models[name] = POWERUP_KINDS[name].parts.map(([color, w, h, d, x, y, z]) => ({
-                geometry: new THREE.BoxGeometry(w, h, d),
-                material: new THREE.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: 0.45 }),
-                at: [x, y, z]
-            }));
+            const boxes = POWERUP_KINDS[name].parts.map(([color, w, h, d, x, y, z]) => {
+                const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color }));
+                box.position.set(x, y, z);
+                return box;
+            });
+            this.models[name] = glue(boxes);
         }
+        this.material = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x2a2a2a });
     }
 
     clear() {
@@ -75,13 +78,8 @@ export class PowerUps {
 
     // chase: flies to the player from any distance, like a fish on a line.
     add(name, x, y, z, life = Infinity, chase = false) {
-        const mesh = new THREE.Group();
-        for (const part of this.models[name]) {
-            const m = new THREE.Mesh(part.geometry, part.material);
-            m.position.set(...part.at);
-            m.castShadow = true;
-            mesh.add(m);
-        }
+        const mesh = new THREE.Mesh(this.models[name], this.material);
+        mesh.castShadow = true;
         mesh.scale.setScalar(1.4);
         mesh.position.set(x, y, z);
         this.scene.add(mesh);

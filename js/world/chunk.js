@@ -19,6 +19,25 @@ export class Chunk {
         this.meshed = false;            // the part near the surface
         this.deepMeshed = false;
         this.tintCache = null;
+        this.queue = [];                // section ys that still need their first mesh
+        this.tops = new Map();          // column -> height of the first free layer
+    }
+
+    // The first free layer above everything in a column, or null when it is empty.
+    top(x, z) {
+        const column = (x - this.x0) + (z - this.z0) * S;
+        let top = this.tops.get(column);
+        if (top === undefined) {
+            top = null;
+            for (const sy of [...this.sections.keys()].sort((a, b) => b - a)) {
+                const section = this.sections.get(sy);
+                let i = column + (S - 1) * S * S;
+                while (i >= 0 && section[i] === AIR) i -= S * S;
+                if (i >= 0) { top = sy * S + Math.floor(i / (S * S)) + 1; break; }
+            }
+            this.tops.set(column, top);
+        }
+        return top;
     }
 
     get(x, y, z) {
@@ -37,6 +56,7 @@ export class Chunk {
         }
         const i = (x - this.x0) + (z - this.z0) * S + (y - sy * S) * S * S;
         if (section[i] === id) return;
+        this.tops.delete((x - this.x0) + (z - this.z0) * S);
         if (this.glow.size) this.glow.delete(`${x},${y},${z}`);
         if (id !== AIR && BLOCKS[id].light) this.addGlow(x, y, z, id);
         section[i] = id;
@@ -64,7 +84,11 @@ export class Chunk {
     // Order matters: ground, then trees, then the player's own changes last.
     generate(terrain, edits, noTrees) {
         terrain.fill(this);
+        this.finish(terrain, edits, noTrees);
+    }
 
+    finish(terrain, edits, noTrees) {
+        this.tops.clear();
         // Look 3 blocks outside too: those trees have leaves reaching in here.
         for (let x = this.x0 - 3; x < this.x0 + S + 3; x++) {
             for (let z = this.z0 - 3; z < this.z0 + S + 3; z++) {

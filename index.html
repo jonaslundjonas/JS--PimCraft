@@ -217,7 +217,7 @@
                     return;
                 }
                 sessionStorage.removeItem('pimcraft-reloaded');
-                await Promise.all([fresh('css/style.css'), check(new URL('js/main.js', location.href).href)]);
+                await Promise.all([fresh('css/style.css'), check(new URL('js/main.js', location.href).href), check(new URL('js/soundworker.js', location.href).href)]);
             } catch (err) {
                 console.warn('Could not check for updates', err);
             }

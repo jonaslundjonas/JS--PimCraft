@@ -1,4 +1,4 @@
-import { CHUNK_SIZE, DAY_SECONDS, DEEP_DISTANCE, RENDER_DISTANCE, SHADOW_RANGE, START_OF_DAY } from './config.js';
+import { CHUNK_SIZE, DAY_SECONDS, DEEP_DISTANCE, RENDER_DISTANCE, SHADOW_RANGE, VIEW, START_OF_DAY } from './config.js';
 
 const color = hex => new THREE.Color(hex);
 const DAY =    { top: color(0x3E97E6), low: color(0xB5E2F7), sun: color(0xFFF2D6), ambient: color(0xDDEBFF), ground: color(0x8A8F72) };
@@ -208,7 +208,7 @@ export class Sky {
         this.scene.fog.color.copy(this.low).lerp(BLACK, this.darkness).multiplyScalar(brightness);
         this.scene.background.copy(this.scene.fog.color);
         // Under the surface you only see a short way.
-        const far = RENDER_DISTANCE * CHUNK_SIZE;
+        const far = VIEW.distance * CHUNK_SIZE;
         const dim = this.darkness * this.darkness;
         this.scene.fog.near = liquid ? 0 : far * 0.45 - 26 * dim;
         this.scene.fog.far = liquid === 'lava' ? 3 : liquid ? 22 : far - 4 - (far - 4 - DEEP_DISTANCE * CHUNK_SIZE) * dim;

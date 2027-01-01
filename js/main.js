@@ -1,4 +1,4 @@
-import { PHONE, DIFFICULTY, ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, MOBS, PLAYER, POWERUPS, REACH, START_OF_DAY } from './config.js';
+import { PHONE, DIFFICULTY, ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, MOBS, PLAYER, POWERUPS, REACH, SHADOWS_PER_SECOND, START_OF_DAY } from './config.js';
 import { AIR, BLOCKS, ID, shapeOf } from './world/blocks.js';
 import { BIOMES } from './world/terrain.js';
 import { SEASONS, SEASON_NAMES } from './world/seasons.js';
@@ -42,13 +42,13 @@ class Game {
         this.scene = new THREE.Scene();
         this.camera = new THREE.PerspectiveCamera(VIEW, innerWidth / innerHeight, 0.05, 1000);
         this.titleCamera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 1000);
-        this.renderer = new THREE.WebGLRenderer({ antialias: false });
+        this.renderer = new THREE.WebGLRenderer({ antialias: false, stencil: false, powerPreference: 'high-performance' });
         this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
         this.renderer.setSize(innerWidth, innerHeight);
         this.renderer.shadowMap.enabled = true;
         this.renderer.shadowMap.autoUpdate = false;     // see frame()
         this.shadowAge = 1;
-        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.renderer.shadowMap.type = PHONE ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
         document.body.appendChild(this.renderer.domElement);
         window.addEventListener('resize', () => this.resize());
         // Some phones only know their new size a moment after turning.
@@ -62,7 +62,7 @@ class Game {
         this.sky = new Sky(this.scene, this.world);
         this.weather = new Weather(this.scene, this.world);
         this.birds = new Birds(this.scene, this.world);
-        this.quality = new Quality(this.renderer, this.sky.sun);
+        this.quality = new Quality(this.renderer, this.sky.sun, this.world);
         this.player = new Player(this.scene, this.camera, this.world);
         this.hook = new Hook(this.scene, this.world, this.player);
         this.projectiles = new Projectiles(this.scene, this.world);
@@ -130,6 +130,7 @@ class Game {
         this.setDifficulty(this.rememberedDifficulty());
         this.resize();
         if (!this.continueWorld()) this.restart();
+        this.world.warmUp(() => this.renderer.compile(this.scene, this.camera));
         requestAnimationFrame(() => this.frame());
     }
 
@@ -829,7 +830,7 @@ class Game {
         this.world.update(this.player.pos.x, this.player.pos.z, CHUNK_BUDGET_MS);
         // Shadows are the most work of all, and 30 times a second looks just as good.
         this.shadowAge += real;
-        if (this.shadowAge > 1 / 32) {
+        if (this.shadowAge > 1 / SHADOWS_PER_SECOND - 0.004 && this.quality.shadows) {
             this.shadowAge = 0;
             this.renderer.shadowMap.needsUpdate = true;
         }
@@ -898,6 +899,7 @@ class Game {
         this.outline.visible = aimed !== null;
         if (aimed) this.frameBlock(aimed);
         this.sky.update(dt, eye);
+        this.world.setAbove(this.sky.darkness < 0.02);
         this.world.updateLamps(dt, eye, 0.45 + 0.55 * Math.max(this.sky.night, this.sky.darkness));
         this.scenery(dt, eye);
         this.audio.update(eye, player.yawObject.rotation.y, this.sky.darkness, this.sky.liquid !== null);
