@@ -208,7 +208,10 @@ export class Sky {
         this.scene.fog.color.copy(this.low).lerp(BLACK, this.darkness).multiplyScalar(brightness);
         this.scene.background.copy(this.scene.fog.color);
         // Under the surface you only see a short way.
-        const far = VIEW.distance * CHUNK_SIZE;
+        // New land comes out of the mist slowly; when it gets less, the mist is there at once.
+        const edge = VIEW.distance * CHUNK_SIZE;
+        this.reach = Math.min(edge, (this.reach || edge) + dt * 2.5);
+        const far = this.reach;
         const dim = this.darkness * this.darkness;
         this.scene.fog.near = liquid ? 0 : far * 0.45 - 26 * dim;
         this.scene.fog.far = liquid === 'lava' ? 3 : liquid ? 22 : far - 4 - (far - 4 - DEEP_DISTANCE * CHUNK_SIZE) * dim;

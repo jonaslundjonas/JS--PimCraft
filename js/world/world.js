@@ -1,11 +1,11 @@
-import { CHUNK_SIZE, DEEP_DISTANCE, DEEP_Y, FIRST_WORLD, LAMP_RANGE, LAMP_STEPS, RENDER_DISTANCE, VIEW } from '../config.js';
+import { CHUNK_SIZE, DEEP_DISTANCE, DEEP_Y, FARTHEST, FIRST_WORLD, LAMP_RANGE, LAMP_STEPS, VIEW } from '../config.js';
 import { AIR, BLOCKS, ID, liquidHeight, shapeOf } from './blocks.js';
 import { createTerrain, chunkCoord } from './terrain.js';
 import { Chunk } from './chunk.js';
 import { buildSection } from './mesher.js';
 import { flowOf } from './liquids.js';
 
-const DATA_DISTANCE = RENDER_DISTANCE + 1;   // one extra ring, so chunk borders mesh correctly
+const DATA_DISTANCE = FARTHEST + 1;     // one extra ring, so chunk borders mesh correctly
 const isDeep = sy => (sy + 1) * CHUNK_SIZE <= DEEP_Y;
 const chunkId = (cx, cz) => (cx + 1048576) * 2097152 + (cz + 1048576);
 
@@ -285,6 +285,7 @@ export class World {
     // Nearest first. Gives true while it works on the chunks right around you.
     *steps(cx, cz) {
         for (const r of RING) {
+            if (r.away > VIEW.distance + 1) continue;
             const needed = r.d <= 2;
             const load = function* (x, z) {
                 if (this.chunks.has(chunkId(x, z))) return;
@@ -312,8 +313,9 @@ export class World {
         }
     }
 
-    // See less far, when the computer cannot keep up.
+    // How far you can see. Slow computers see less, fast ones more.
     setView(distance) {
+        if (distance === VIEW.distance) return;
         VIEW.distance = distance;
         for (const chunk of this.chunks.values()) {
             const away = Math.max(Math.abs(chunk.cx - this.center.cx), Math.abs(chunk.cz - this.center.cz));
@@ -363,7 +365,7 @@ export class World {
     }
 
     unloadFar(cx, cz) {
-        const limit = DATA_DISTANCE + 1;
+        const limit = VIEW.distance + 2;
         for (const [id, chunk] of this.chunks) {
             if (Math.abs(chunk.cx - cx) <= limit && Math.abs(chunk.cz - cz) <= limit) continue;
             this.disposeMeshes(chunk);

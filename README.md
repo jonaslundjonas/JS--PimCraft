@@ -21,7 +21,7 @@ The game is a web app hosted on GitHub Pages only. Everything it needs is in thi
 | `js/fireworks.js` | Fireworks, and the dots that also make dragon fire |
 | `js/entities/bake.js` | Glues the boxes of a creature together, so it draws quickly |
 | `js/touch.js` | Touch controls for phones and tablets |
-| `js/quality.js` | Lowers the picture quality by itself on slow computers |
+| `js/quality.js` | Finds the best picture each computer or phone can show without stuttering |
 | `js/sounds.js`, `js/synth.js` | How every sound effect is made, and the tools for it |
 | `js/soundworker.js` | Makes the effects on another thread while the game loads |
 | `js/audio.js`, `js/tracks.js` | Plays the effects (stereo, distance, echo) and the ambient music |

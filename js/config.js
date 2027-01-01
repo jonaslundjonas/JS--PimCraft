@@ -3,7 +3,8 @@ export const CHUNK_SIZE = 16;
 // Phones and tablets: fingers instead of a mouse, and less power.
 export const PHONE = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
 export const RENDER_DISTANCE = PHONE ? 4 : 5;      // chunks in every direction
-export const VIEW = { distance: RENDER_DISTANCE };  // gets smaller when the computer cannot keep up
+export const VIEW = { distance: RENDER_DISTANCE };  // changes with the picture level, see quality.js
+export const FARTHEST = PHONE ? 5 : 7;             // the most it can become
 export const DEEP_DISTANCE = 3;        // deep caves are only drawn this close, in chunks
 export const DEEP_Y = -16;             // below this counts as deep
 export const WORLD_BOTTOM = -50;       // lowest generated layer
