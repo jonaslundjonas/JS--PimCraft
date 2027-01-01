@@ -55,6 +55,7 @@ export class Mobs {
         this.onVoice = () => {};        // (mob)
         this.onSound = () => {};        // (name, position)
         this.onRoar = () => {};         // (dragon)
+        this.sky = null;                // the birds; they can be hit too, but are no mobs
         this.onPopped = () => {};       // (bubble), when a caught creature is hit
         this.onPet = () => {};          // (pet), when it comes to you
         this.sparks = null;             // for dragon fire
@@ -187,6 +188,7 @@ export class Mobs {
     // pierces: an arrow, the only thing that gets through a dragon's scales.
     hurt(mob, damage, direction = null, push = 0, up = 0, pierces = false) {
         if (mob.bubble) { this.onPopped(mob.bubble); return; }       // only the bubble breaks
+        if (mob.bird) { if (!mob.falling) this.sky.strike(mob, direction); return; }
         if (mob.health <= 0 || !this.list.includes(mob) || (mob.armored && !pierces)) return;
         mob.takeHit(damage, direction, push, up);
         if (mob.health > 0) return;
@@ -199,7 +201,7 @@ export class Mobs {
 
     // Hurts everything within a radius, pushing it away from the center.
     hurtAround(center, radius, damage, push, up) {
-        for (const mob of [...this.list]) {
+        for (const mob of [...this.list, ...this.sky.birds.filter(b => b.visible)]) {
             const middle = new THREE.Vector3(mob.pos.x, mob.pos.y + mob.height / 2, mob.pos.z);
             const away = middle.clone().sub(center);
             if (away.length() - mob.half > radius) continue;
@@ -276,11 +278,12 @@ export class Mobs {
     }
 
     // The closest creature hit by a ray, or null. Tools do not hit your pets.
-    raycast(origin, direction, maxDistance, pets = true) {
+    // grow: how much bigger birds are, for shots that need not be exact.
+    raycast(origin, direction, maxDistance, pets = true, grow = 0) {
         const ray = new THREE.Ray(origin, direction);
         const point = new THREE.Vector3();
         let best = null;
-        for (const mob of this.list) for (const box of mob.pet && !pets ? [] : mob.hitBoxes()) {
+        for (const mob of [...this.list, ...this.sky.birds]) for (const box of mob.pet && !pets ? [] : mob.hitBoxes(grow)) {
             const inside = box.containsPoint(origin);
             if (!inside && !ray.intersectBox(box, point)) continue;
             const distance = inside ? 0 : point.distanceTo(origin);

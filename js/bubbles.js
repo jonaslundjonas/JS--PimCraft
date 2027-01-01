@@ -82,7 +82,7 @@ export class Bubbles {
         for (const b of [...this.list]) {
             const { mob } = b;
             if (mob.bubble !== b) continue;         // burst by another one just now
-            if (!this.mobs.list.includes(mob)) {
+            if (!mob.bird && !this.mobs.list.includes(mob)) {
                 this.scene.remove(b.mesh);
                 this.list = this.list.filter(o => o !== b);
                 continue;

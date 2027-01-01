@@ -325,7 +325,12 @@ export const SOUNDS = {
     }),
 
     // --- Nature around you ---
-    chirp: many(6, 0.26, () => {
+    squawk: many(3, 0.3, () => {
+        const f = rnd(1500, 1900);
+        return new Sound(0.45).tone({ seconds: 0.2, level: 1, pitch: [f, f * 1.5, f * 0.7], attack: 0.006, curve: 1, vibrato: 0.12, speed: 55 })
+            .noise({ at: 0.03, seconds: 0.3, level: 0.35, type: 'band', from: 1500, to: 600, grain: 0.03, attack: 0.02 }).finish();
+    }),
+    chirp: many(6, 0.1, () => {
         const s = new Sound(1.5), base = rnd(2300, 3900), kind = Math.floor(rnd(0, 3)), n = Math.floor(rnd(2, 7));
         for (let i = 0; i < n; i++) {
             const at = i * rnd(0.1, 0.17), f = base * rnd(0.9, 1.12);

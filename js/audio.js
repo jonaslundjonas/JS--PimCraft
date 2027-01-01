@@ -241,7 +241,7 @@ export class Audio {
         const near = (r, up = 0) => ({ x: ear.x + rnd(r), y: ear.y + up, z: ear.z + rnd(r) });
         for (const k in n) n[k] -= dt;
         if (n.bird <= 0) {
-            n.bird = rnd(2.5, 8);
+            n.bird = rnd(4, 11);
             if (where.birds && where.night < 0.35 && where.dark < 0.25) this.play('chirp', near(22, 7));
         }
         if (n.night <= 0) {

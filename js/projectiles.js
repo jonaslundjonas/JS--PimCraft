@@ -81,7 +81,7 @@ export class Projectiles {
         const reach = block ? block.distance : distance;
 
         if (shot.owner === 'player') {
-            const hit = mobs.raycast(from, direction, reach);
+            const hit = mobs.raycast(from, direction, reach, true, shot.kind === 'bubble' ? 1.1 : 0.25);
             if (hit) {
                 if (shot.kind !== 'bomb') shot.caught = this.onHitMob(shot, hit.mob, hit.point) === true;
                 this.onEnd(shot, hit.point, null);

@@ -68,6 +68,7 @@ class Game {
         this.hook = new Hook(this.scene, this.world, this.player);
         this.projectiles = new Projectiles(this.scene, this.world);
         this.mobs = new Mobs(this.scene, this.world, this.projectiles);
+        this.mobs.sky = this.birds;
         this.powerups = new PowerUps(this.scene, this.world);
         this.particles = new Particles(this.scene);
         this.sparks = new Sparks(this.scene);
@@ -263,6 +264,11 @@ class Game {
             if (shot.kind === 'bubble') { this.popAt(point); return; }
             audio.play('sizzle', point);
             this.particles.burst(point, 0xE8F4FF);
+        };
+        this.birds.onHit = bird => audio.play('squawk', bird.pos);
+        this.birds.onFallen = ({ pos }) => {
+            this.particles.burst(pos, 0xffffff);
+            this.powerups.drop('drumstick', pos.x, pos.y, pos.z);
         };
         this.bubbles.onPop = (point, size) => this.popAt(point, size);
         this.bubbles.onCatch = point => audio.play('caught', point);
