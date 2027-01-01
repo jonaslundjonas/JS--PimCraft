@@ -36,6 +36,8 @@ export const PLAYER = {
     speedBoost: 1.5
 };
 
+export const GAME_SELECTOR = 'https://jonaslundjonas.github.io/game-selector/';     // where Exit Game goes
+
 export const REACH = 6;                 // for mining and building
 export const BUILD_REACH = 12;          // the same in Build mode
 export const ACTION_DELAY = 0.25;

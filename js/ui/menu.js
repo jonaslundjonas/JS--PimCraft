@@ -57,7 +57,7 @@ const TIPS = [
 ];
 
 export class Menu {
-    constructor({ onPlay, onNew, onSave, onLoad, onMusic, onSound, onMusicVolume, onSoundVolume, onMode, onDifficulty, onSeason, onTrack, onGuide }) {
+    constructor({ onPlay, onNew, onSave, onLoad, onMusic, onSound, onMusicVolume, onSoundVolume, onMode, onDifficulty, onSeason, onTrack, onGuide, onExit }) {
         const fileInput = $('file-input');
         $('playBtn').addEventListener('click', onPlay);
         $('modeBtn').addEventListener('click', onMode);
@@ -72,6 +72,7 @@ export class Menu {
         $('soundVolume').addEventListener('input', e => onSoundVolume(e.target.value / 100));
         $('helpBtn').addEventListener('click', () => this.help(true));
         $('guideBtn').addEventListener('click', onGuide);
+        $('exitBtn').addEventListener('click', onExit);
         $('helpClose').addEventListener('click', () => this.help(false));
         $('loadBtn').addEventListener('click', () => {
             // Phones do not know .pimcraft files and would not let you choose one.

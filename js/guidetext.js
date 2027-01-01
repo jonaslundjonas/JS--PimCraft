@@ -11,7 +11,7 @@ export const START = [
     ['Use things', 'Right click also opens doors, feeds animals, sits on chairs, sleeps in beds, switches lamps and rides wagons. Hold Shift to place a block against such a thing instead.'],
     ['Fly', 'Press F to fly and F again to land. E goes up and Q goes down.'],
     ['Stay alive', 'In Adventure, enemies take your energy. Eat strawberries and other food to get it back. At zero you start again, but everything you built is still there.'],
-    ['Save your world', 'Press Esc for the menu and choose Save World. It gives you a file. Load World opens it again. A phone also remembers the last world by itself.']
+    ['Save your world', 'Press Esc for the menu and choose Save World. It gives you a file. Load World opens it again. A phone also remembers the last world by itself. Exit Game takes you back to the page with all games.']
 ];
 
 export const MODES = [

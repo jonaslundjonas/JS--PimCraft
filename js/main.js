@@ -1,4 +1,4 @@
-import { PHONE, DIFFICULTY, ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, MOBS, PLAYER, POWERUPS, REACH, SHADOWS_PER_SECOND, START_OF_DAY } from './config.js';
+import { PHONE, DIFFICULTY, ACTION_DELAY, BUILD_REACH, CHUNK_BUDGET_MS, GAME_SELECTOR, MOBS, PLAYER, POWERUPS, REACH, SHADOWS_PER_SECOND, START_OF_DAY } from './config.js';
 import { AIR, BLOCKS, ID, aimOf } from './world/blocks.js';
 import { BIOMES } from './world/terrain.js';
 import { SEASONS, SEASON_NAMES } from './world/seasons.js';
@@ -109,6 +109,7 @@ class Game {
             onMusicVolume: v => this.audio.setMusicVolume(v),
             onTrack: () => this.audio.nextTrack(),
             onGuide: () => this.openGuide(),
+            onExit: () => this.exit(),
             onSoundVolume: v => { this.audio.setSoundVolume(v); this.audio.play('select'); }
         });
         this.inventory = new Inventory(textures, {
@@ -479,7 +480,10 @@ class Game {
     }
 
     async save() {
-        if (await downloadSave(this.describe(), this.input.touch)) this.menu.message('WORLD SAVED', 'good');
+        const now = this.builtSoFar();
+        if (!await downloadSave(this.describe(), this.input.touch)) return;
+        this.saved = now;
+        this.menu.message('WORLD SAVED', 'good');
     }
 
     load(text, message = 'WORLD LOADED') {
@@ -502,6 +506,7 @@ class Game {
         this.mobs.clear();
         this.mobs.newDragon(data.dragonSlain);
         this.restart(data.player, data.animals, data.wagons);
+        this.saved = this.builtSoFar();
         this.menu.message(message, 'good');
         return true;
     }
@@ -524,6 +529,21 @@ class Game {
         this.menu.show();
         this.input.stop();
     }
+
+    // Back to the page with all games. A phone keeps the world by itself; on a
+    // computer it would be lost, so then you have to press twice.
+    exit() {
+        this.keepWorld();
+        const sure = performance.now() - (this.askedToExit ?? -Infinity) < 8000;
+        if (!PHONE && !sure && this.world.edits.size && this.builtSoFar() !== this.saved) {
+            this.askedToExit = performance.now();
+            this.menu.message('WORLD NOT SAVED! PRESS EXIT AGAIN TO LEAVE', 'error');
+            return;
+        }
+        location.href = GAME_SELECTOR;
+    }
+
+    builtSoFar() { return JSON.stringify(this.describe().mods); }
 
     // A page of its own in a window next to the game, which waits meanwhile.
     openGuide() {

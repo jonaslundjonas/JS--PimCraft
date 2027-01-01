@@ -266,7 +266,8 @@ body {
 #modeBtn { width: 230px; padding-inline: 10px; }
 #difficultyBtn { width: 270px; padding-inline: 10px; }
 #seasonBtn { width: 216px; padding-inline: 10px; }
-#newBtn, #saveBtn, #loadBtn { width: 238px; }
+#newBtn, #saveBtn, #loadBtn { width: 206px; padding-inline: 8px; }
+#exitBtn { width: 176px; padding-inline: 8px; background: #a83a44; }
 #musicBtn, #soundBtn { width: 146px; }
 #trackBtn { width: 236px; }
 #helpBtn { width: 146px; }
@@ -504,9 +505,11 @@ canvas { display: block; }
     .touch #modeBtn { width: 196px; }
     .touch #difficultyBtn { width: 230px; }
     .touch #seasonBtn { width: 186px; }
-    .touch #newBtn, .touch #saveBtn, .touch #loadBtn { width: 204px; }
+    .touch #newBtn, .touch #saveBtn, .touch #loadBtn { width: 158px; }
+    .touch #exitBtn { width: 138px; }
     .touch #musicBtn, .touch #soundBtn, .touch #helpBtn { width: 122px; padding-inline: 4px; }
-    .touch #trackBtn { width: 206px; padding-inline: 4px; }
+    .touch #trackBtn { width: 190px; padding-inline: 4px; }
+    .touch #guideBtn { width: 142px; padding-inline: 4px; }
     .touch input[type=range] { width: 108px; margin: 0; }
     .touch #tip { height: 13px; margin: 4px 0 0; font-size: 9px; line-height: 13px; }
     .touch #credits { margin-top: 5px; font-size: 8px; }
@@ -521,6 +524,7 @@ canvas { display: block; }
     .touch #menu { box-sizing: border-box; width: 100%; padding: 8px 10px; }
     .touch #menu-message { font-size: 10px; }
     .touch .menu-row .menu-btn { width: calc(100vw - 40px); max-width: 340px; height: 42px; padding-block: 0; }
+    .touch .menu-row #newBtn, .touch .menu-row #saveBtn, .touch .menu-row #loadBtn, .touch .menu-row #exitBtn { width: calc(50% - 12px); max-width: 167px; font-size: 11px; }
     .touch .menu-row .volume { width: calc(50% - 4px); max-width: 175px; }
     .touch .menu-row .volume .menu-btn { width: calc(100% - 8px); margin-inline: 4px; }
     .touch #tip { height: 51px; font-size: 10px; }
