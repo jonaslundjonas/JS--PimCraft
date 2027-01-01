@@ -1,8 +1,6 @@
-import { BunnyKing } from './entities/bunnyking.js';
 import { Dragon } from './entities/dragon.js';
 
-const LASTS = 30;               // seconds before a bubble is worn out
-const KING_LASTS = 6;           // he is too strong to be held for long
+const LASTS = 30;               // seconds before a bubble bursts by itself
 const LIFT = 1;                 // seconds to come off the ground before touching things makes it burst
 const HEIGHT = 13;              // how far up it floats
 const SIDES = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];
@@ -51,8 +49,7 @@ export class Bubbles {
         this.scene.add(mesh);
         mob.bubble = {
             mob, mesh, age: 0, start: mob.pos.y, wind: Math.random() * 6, spin: Math.random() < 0.5 ? 1 : -1,
-            size: Math.max(mob.height, mob.hitWidth) * 0.62 + 0.2,
-            lasts: mob instanceof BunnyKing ? KING_LASTS : LASTS
+            size: Math.max(mob.height, mob.hitWidth) * 0.62 + 0.2
         };
         this.list.push(mob.bubble);
         mob.velocity.set(0, 0, 0);
@@ -92,7 +89,7 @@ export class Bubbles {
             }
             b.age += dt;
             this.float(b, dt);
-            if (b.age > b.lasts || this.touches(b)) { this.burst(b); continue; }
+            if (b.age > LASTS || this.touches(b)) { this.burst(b); continue; }
             // Blown up quickly, and then it wobbles a little.
             const grown = b.size * Math.min(1, b.age * 3.5), wobble = Math.sin(b.age * 5) * 0.035;
             b.mesh.position.copy(this.middle(b));
