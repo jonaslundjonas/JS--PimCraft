@@ -478,7 +478,11 @@ export class Audio {
             }
             this.muffle.connect(this.echoLevel);
         }
-        if (!wanted && this.echoing) setTimeout(() => { if (!this.echoing) this.muffle.disconnect(this.echoLevel); }, 3000);
+        // In and out of a cave quickly: only the last time counts.
+        if (!wanted && this.echoing) {
+            clearTimeout(this.echoTimer);
+            this.echoTimer = setTimeout(() => { if (!this.echoing) this.muffle.disconnect(this.echoLevel); }, 3000);
+        }
         this.echoing = wanted;
         this.echoLevel.gain.setTargetAtTime(wanted ? 0.55 * darkness : 0, c.currentTime, 0.4);
     }
