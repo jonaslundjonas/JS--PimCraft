@@ -150,7 +150,7 @@ export class Elevators {
 
     carry(e) {
         for (const [body, half] of this.bodies()) {
-            if (body.bubble || body.seat?.ride || !this.carries(e, body, half)) continue;
+            if (body.bubble || body.riding || body.seat?.ride || !this.carries(e, body, half)) continue;
             body.pos.y = e.y + TOP + 0.001;
             body.velocity.y = 0;
             body.onGround = true;

@@ -127,7 +127,7 @@ export class Feeding {
         let best = null, least = SEES;
         for (const mob of this.mobs.list) {
             const name = this.mobs.nameOf(mob);
-            if (!name || mob.meal || mob.full > 0 || !likes(name, piece.food) || piece.refused.has(mob) || !this.here(mob)) continue;
+            if (!name || mob.riding || mob.meal || mob.full > 0 || !likes(name, piece.food) || piece.refused.has(mob) || !this.here(mob)) continue;
             const distance = mob.distanceTo(piece.pos);
             if (distance >= least || (distance > 1.6 && wet !== !!mob.inWater)) continue;
             least = distance;

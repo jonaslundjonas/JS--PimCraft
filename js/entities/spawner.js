@@ -243,7 +243,7 @@ export class Mobs {
                 this.remove(mob);
                 continue;
             }
-            if (mob.bubble) continue;           // floats; see bubbles.js
+            if (mob.bubble || mob.riding) continue;     // floats, or sits in a wagon; see bubbles.js and wagons.js
             mob.update(dt, player, time);
             if (player.health <= 0) return;     // the world is being reset
         }

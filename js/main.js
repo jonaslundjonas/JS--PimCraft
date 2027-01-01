@@ -86,6 +86,7 @@ class Game {
         this.bubbles = new Bubbles(this.scene, this.world, this.mobs);
         this.feeding = new Feeding(this.scene, this.world, this.mobs, this.birds, this.particles);
         this.wagons = new Wagons(this.scene, this.world, this.mobs, this.player);
+        this.wagons.feeding = this.feeding;
         this.springs = new Springs(this.scene);
         this.elevators = new Elevators(this.scene, this.world, this.player, this.mobs);
         this.turntables = new Turntables(this.scene, this.world, this.player, this.mobs);
@@ -288,6 +289,8 @@ class Game {
         mobs.onSpring = at => { this.sprung(at); audio.play('spring', at); };
         this.wagons.onSound = this.elevators.onSound = (name, at) => audio.play(name, at);
         this.wagons.onEnd = w => { if (w.mesh.position.distanceTo(player.pos) < 14) hud.toast('THE TRACK ENDS HERE. PUT A TRACK STOP ON IT'); };
+        this.wagons.onThrown = () => hud.toast('END OF THE LINE!');
+        this.wagons.onFull = () => hud.toast('NO ROOM TO UNLOAD AT THE STOP');
         this.elevators.onBoard = () => hud.toast(input.touch ? 'HOLD THE ARROWS TO GO UP OR DOWN' : input.padPlaying ? 'HOLD A TO GO UP, B TO GO DOWN' : 'HOLD E TO GO UP, Q TO GO DOWN');
         this.feeding.onBite = at => audio.play('munch', at);
         this.bubbles.onPop = (point, size) => this.popAt(point, size);
@@ -415,6 +418,7 @@ class Game {
         this.mobs.clear();
         this.mobs.newDragon();
         this.elevators.clear();
+        this.wagons.forget();
         this.restart(null, [], []);
         this.setTitle(true);
         this.keepWorld();
@@ -465,6 +469,7 @@ class Game {
 
     describe() {
         this.elevators.settle();
+        while (this.wagons.flying.length) this.wagons.land(this.wagons.flying[0], false);
         return createSave(this.world, this.player, {
             build: this.build, season: this.season, difficulty: this.difficulty,
             dragonSlain: this.mobs.dragonState.slain, animals: this.mobs.describePlaced(), wagons: this.wagons.describe()
@@ -486,6 +491,7 @@ class Game {
         }
         this.build = data.build;
         this.elevators.clear();
+        this.wagons.forget();
         this.world.setSeed(data.seed, data.generation);
         this.world.edits = data.edits;
         this.world.noTrees = data.noTrees;
@@ -934,6 +940,8 @@ class Game {
         if (hit && !this.input.sprint) {
             this.placeCooldown = 0.4;
             const { block: held } = this.toolbar;
+            if (held.animal) { this.boardAnimal(hit.wagon, held.animal); return true; }
+            if (hit.wagon.animal) { this.hud.toast('THE WAGON IS TAKEN'); return true; }
             if (this.wagons.canCarry(held) && player.seat?.ride !== hit.wagon) {
                 const count = this.wagons.load(hit.wagon, held);
                 this.hud.toast(count ? `LOADED ${count} OF 4${count === 1 ? '. TO RIDE, HOLD RAILS OR A WAGON' : ''}` : 'THIS WAGON IS FULL');
@@ -952,6 +960,15 @@ class Game {
         const why = on && (on.kind === 'rail' || on.kind === 'stop') ? this.wagons.add(block.x, block.y, block.z, facing(player.yawObject.rotation.y)) : 'PUT IT ON RAILS';
         if (why) this.hud.toast(why);
         return true;
+    }
+
+    boardAnimal(wagon, name) {
+        if (!this.build) { this.hud.toast('ANIMALS CAN BE PLACED IN BUILD MODE'); return; }
+        if (IN_WATER.includes(name)) { this.hud.toast('THIS ONE STAYS IN THE WATER'); return; }
+        if (wagon.animal || wagon.cargo.length) { this.hud.toast('THE WAGON IS TAKEN'); return; }
+        if (this.mobs.placed.length >= MOBS.maxPlaced) { this.hud.toast(`${MOBS.maxPlaced} ANIMALS IS THE MOST`); return; }
+        const { x, y, z } = wagon.mesh.position, mob = this.mobs.place(name, x, y + 0.4, z);
+        if (mob) this.wagons.board(wagon, mob); else this.hud.toast('NO ROOM HERE');
     }
 
     sprung({ x, y, z }) {

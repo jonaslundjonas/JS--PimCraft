@@ -170,7 +170,7 @@ export class Turntables {
             player.syncCamera();
         }
         for (const m of this.mobs.list) {
-            if (m.roams || m.bubble || !t.under(m.pos)) continue;
+            if (m.roams || m.bubble || m.riding || !t.under(m.pos)) continue;
             move(m.pos);
             m.mesh.rotation.y += angle;
             if (m.heading !== undefined) m.heading += angle;

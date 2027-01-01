@@ -12,6 +12,9 @@ const WAIT = 3;                 // seconds at a stop
 const MOST = 30;
 const ROOM = 1.15;              // between two wagons
 const SIT = 0.42;
+const TIP = 0.3;                // seconds between two blocks that fall off at a stop
+const FLY = 0.45;               // and how long each is in the air
+const TIRED = 9;                // seconds before an animal that got off is taken along again
 
 // Mining wagons. They run by themselves, turn back at a track stop, and take you
 // or a pile of blocks along.
@@ -29,11 +32,23 @@ export class Wagons {
         this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
         this.onSound = () => {};        // (name, position)
         this.onEnd = () => {};          // (wagon), at the end of a track without a stop
+        this.onThrown = () => {};       // you were thrown out at a stop
+        this.onFull = () => {};         // no room beside the stop for the load
+        this.feeding = null;            // draws food, and takes it at the stop
+        this.flying = [];               // blocks on their way from a wagon to the ground
+        this.time = 0;
     }
 
     clear() {
-        this.list.forEach(w => this.scene.remove(w.mesh));
+        while (this.flying.length) this.land(this.flying[0], false);
+        for (const w of this.list) { this.letGo(w); this.scene.remove(w.mesh); }
         this.list = [];
+    }
+
+    // Blocks in the air do not go along to another world.
+    forget() {
+        this.flying.forEach(f => this.scene.remove(f.group));
+        this.flying = [];
     }
 
     describe() { return this.list.map(w => [w.x, w.y, w.z, ...w.cargo.map(blockName)]); }
@@ -46,12 +61,14 @@ export class Wagons {
     }
 
     // --- The load ---
-    // Whole blocks and small things; nothing that flows, lives, moves or takes two blocks.
-    canCarry(block) { return !block.liquid && !block.animal && !block.food && !block.machine && !block.pair && block.kind !== 'door'; }
+    // Blocks, food and small things; nothing that flows, moves, takes two blocks or hangs on a wall.
+    canCarry(block) {
+        return !block.liquid && !block.animal && !block.machine && !block.pair && block.kind !== 'door' && !(block.support && block.support[1] !== -1);
+    }
 
     // Returns how many there are now, or 0 when it is full.
     load(w, block) {
-        if (w.cargo.length >= CARGO) return 0;
+        if (w.cargo.length >= CARGO || w.animal) return 0;
         w.cargo.push(block.id);
         this.pile(w);
         return w.cargo.length;
@@ -65,10 +82,139 @@ export class Wagons {
     }
 
     pile(w) {
-        for (const m of w.pile.children) m.geometry.dispose();
+        for (const m of w.pile.children) if (!m.shared) m.geometry.dispose();
         w.pile.clear();
-        const meshes = modelOf(this.world, w.cargo.map((id, i) => [0, i, 0, id]));
-        if (meshes.length) w.pile.add(...meshes);
+        w.cargo.forEach((id, i) => w.pile.add(...this.draw(id, i)));
+    }
+
+    draw(id, up = 0) {
+        const { food } = BLOCKS[id];
+        if (!food) return modelOf(this.world, [[0, up, 0, id]]);
+        const mesh = new THREE.Mesh(this.feeding.model(food), this.feeding.material);
+        mesh.shared = true;
+        mesh.scale.setScalar(1.6);
+        mesh.position.set(0.5, up + 0.1, 0.5);
+        return [mesh];
+    }
+
+    // --- Animals on board ---
+    board(w, mob) {
+        if (w.animal || w.cargo.length || this.player.seat?.ride === w) return false;
+        w.animal = mob;
+        mob.riding = w;
+        mob.velocity.set(0, 0, 0);
+        this.mobs.onVoice(mob);
+        return true;
+    }
+
+    letGo(w) {
+        if (w.animal) { w.animal.riding = null; w.animal.rested = this.time + TIRED; }
+        w.animal = null;
+    }
+
+    holdAnimal(w) {
+        const mob = w.animal, p = w.mesh.position;
+        if (!this.mobs.list.includes(mob) || mob.bubble || mob.health <= 0) { this.letGo(w); return; }
+        mob.pos.set(p.x, p.y + 0.38, p.z);
+        mob.velocity.set(0, 0, 0);
+        mob.onGround = true;
+        mob.mesh.rotation.y += w.swing || 0;
+        mob.heading = mob.mesh.rotation.y;
+        mob.moving = false;
+        mob.animate(0.016);
+        w.swing = 0;
+    }
+
+    // --- At a stop everything falls off ---
+    // The columns beside the stop, closest first.
+    *beside(w) {
+        const block = this.track(w);
+        const [bx, bz] = STEP[endsOf(block)[0][0]], ways = [[-bz, bx], [bz, -bx]];
+        for (const far of [1, 2]) for (const along of [0, 1]) for (const [sx, sz] of ways) yield [w.x + sx * far + bx * along, w.z + sz * far + bz * along];
+    }
+
+    // How high something lands that falls down there, or null when it cannot.
+    ground(x, top, z) {
+        if (!this.world.isLoaded(x, z) || this.world.get(x, top, z) !== AIR) return null;
+        for (let y = top - 1; y > top - 40; y--) {
+            const block = this.at(x, y, z);
+            if (!block || block.liquid === 'water') continue;
+            return block.solid && !isTrack(block) ? y + 1 : null;
+        }
+        return null;
+    }
+
+    // The lowest place next to the track, so the blocks make a heap and not a tower.
+    placeBeside(w) {
+        let best = null;
+        for (const [x, z] of this.beside(w)) {
+            let y = this.ground(x, w.y + 3, z);
+            if (y === null) continue;
+            y += this.flying.filter(f => f.x === x && f.z === z).length;
+            if (y <= w.y + 2 && (!best || y < best.y)) best = { x, y, z };
+        }
+        return best;
+    }
+
+    // True while there is more to come.
+    tip(w, dt) {
+        if (this.player.seat?.ride === w) {
+            this.player.stand();
+            this.player.velocity.y = 6;
+            this.player.onGround = false;
+            this.onThrown();
+        }
+        if (w.animal) {
+            const mob = w.animal, spot = [...this.beside(w)].map(([x, z]) => ({ x, z, y: this.ground(x, w.y + 3, z) })).find(s => s.y !== null && Math.abs(s.y - w.y) < 3);
+            this.letGo(w);
+            if (spot) mob.pos.set(spot.x + 0.5, Math.max(spot.y + 0.02, w.y + 0.6), spot.z + 0.5);
+            else mob.pos.y += 0.9;
+            mob.velocity.y = 5;
+            mob.onGround = false;
+            this.mobs.onVoice(mob);
+        }
+        if (!w.cargo.length || w.stuck) return false;
+        w.tip = (w.tip || 0) - dt;
+        if (w.tip > 0) return true;
+        w.tip = TIP;
+        const to = this.placeBeside(w);
+        if (!to) { w.stuck = true; this.onFull(); return false; }
+        const id = this.unload(w), group = new THREE.Group();
+        group.add(...this.draw(id));
+        group.scale.setScalar(SMALL);
+        this.scene.add(group);
+        const from = w.mesh.position.clone();
+        from.y += 0.4 + w.cargo.length * SMALL;
+        this.flying.push({ id, group, from, ...to, time: 0 });
+        return true;
+    }
+
+    fly(dt) {
+        for (const f of [...this.flying]) {
+            f.time += dt;
+            const t = Math.min(1, f.time / FLY), size = SMALL + (1 - SMALL) * t, half = size / 2;
+            f.group.scale.setScalar(size);
+            f.group.position.set(f.from.x + (f.x + 0.5 - f.from.x) * t - half, f.from.y + (f.y - f.from.y) * t * t + Math.sin(t * Math.PI) * 0.5, f.from.z + (f.z + 0.5 - f.from.z) * t - half);
+            if (t >= 1) this.land(f);
+        }
+    }
+
+    land(f, loud = true) {
+        this.flying = this.flying.filter(o => o !== f);
+        this.scene.remove(f.group);
+        for (const m of f.group.children) if (!m.shared) m.geometry.dispose();
+        const { food, material } = BLOCKS[f.id], at = new THREE.Vector3(f.x + 0.5, f.y + 0.3, f.z + 0.5);
+        if (food) this.feeding.put(food, at.x, f.y + 0.02, at.z);
+        else {
+            let { y } = f;
+            while (this.at(f.x, y, f.z) && !this.at(f.x, y, f.z).liquid) y++;
+            this.world.set(f.x, y, f.z, f.id);
+            // Somebody stood there: on top of it.
+            const { player } = this;
+            if (Math.abs(player.pos.x - at.x) < 0.8 && Math.abs(player.pos.z - at.z) < 0.8 && player.pos.y < y + 1 && player.pos.y > y - 1.8 && !player.seat) player.unstick();
+            for (const m of this.mobs.list) if (!m.riding && !m.roams && Math.abs(m.pos.x - at.x) < 0.5 + m.half && Math.abs(m.pos.z - at.z) < 0.5 + m.half && m.pos.y < y + 1 && m.pos.y > y - m.height) m.pos.y = y + 1.01;
+        }
+        if (loud) this.onSound('thud', at);
     }
 
     // Returns why not, or null.
@@ -100,6 +246,7 @@ export class Wagons {
 
     remove(w) {
         if (this.player.seat?.ride === w) this.player.stand();
+        this.letGo(w);
         w.cargo = [];
         this.pile(w);
         this.scene.remove(w.mesh);
@@ -122,6 +269,7 @@ export class Wagons {
     }
 
     ride(w) {
+        this.letGo(w);
         this.player.ride(w);
         if (w.ended) this.turnBack(w);
         w.wait = Math.min(w.wait, 0.6);
@@ -148,11 +296,14 @@ export class Wagons {
     }
 
     update(dt) {
+        this.time += dt;
+        this.fly(dt);
         for (const w of this.list) {
             w.mesh.visible = this.world.isLoaded(w.x, w.z);
             if (!w.mesh.visible) continue;
             const block = this.track(w);
             if (block) this.run(w, block, dt); else this.drop(w, dt);
+            if (w.animal) this.holdAnimal(w);
         }
         const { seat } = this.player;
         if (seat?.ride) this.takeAlong(seat);
@@ -172,7 +323,9 @@ export class Wagons {
     run(w, block, dt) {
         w.fall = 0;
         if (w.wait > 0) {
-            w.wait -= dt;
+            // First everything has to get off.
+            if (w.tipping) w.tipping = this.tip(w, dt);
+            else w.wait -= dt;
             if (w.wait <= 0) { this.turnBack(w); this.onSound('clank', w.mesh.position); }
             this.pose(w);
             return;
@@ -196,6 +349,9 @@ export class Wagons {
             if (w.part < last - 1e-6) break;
             if (end) {
                 w.wait = WAIT;
+                w.tipping = true;
+                w.stuck = false;
+                w.tip = 0.35;
                 w.speed = 0;
                 this.onSound('ding', w.mesh.position);
                 break;
@@ -267,15 +423,17 @@ export class Wagons {
         return false;
     }
 
-    // Everybody on the track jumps aside; enemies get hurt.
+    // An empty wagon takes an animal on the track along. Everybody else jumps aside,
+    // and enemies get hurt.
     shove(w) {
         if (w.speed < 2) return;
         const p = w.mesh.position;
         for (const mob of [...this.mobs.list]) {
-            if (mob.bubble || mob.roams || Math.hypot(mob.pos.x - p.x, mob.pos.z - p.z) > 0.6 + mob.half || Math.abs(mob.pos.y - p.y) > 0.9) continue;
+            if (mob.bubble || mob.roams || mob.riding || Math.hypot(mob.pos.x - p.x, mob.pos.z - p.z) > 0.6 + mob.half || Math.abs(mob.pos.y - p.y) > 0.9) continue;
             const side = Math.sign((mob.pos.x - p.x) * w.way.z - (mob.pos.z - p.z) * w.way.x) || 1;
             const way = new THREE.Vector3(w.way.z * side + w.way.x * 0.4, 0, -w.way.x * side + w.way.z * 0.4);
             if (!mob.friendly) { this.mobs.hurt(mob, 2, way, 8, 7); continue; }
+            if (!mob.pet && !(mob.rested > this.time) && this.board(w, mob)) continue;
             mob.pos.x += way.x * 0.25;
             mob.pos.z += way.z * 0.25;
             if (mob.onGround) mob.velocity.y = 5;

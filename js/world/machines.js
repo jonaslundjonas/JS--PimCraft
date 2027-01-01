@@ -90,7 +90,7 @@ export function addMachines(add) {
         machine(nameOfRail(shape), 'Rails', railModel(ends), 'rail', { rail: shape },
             { item: 'rail', ...(shape === 'ns' ? SHOWN : {}), ...FLOOR, help: 'bend and climb by themselves, over mountains and into caves', walls: [[0, 0, 0, 1, high ? 0.5 : 0.12, 1]] });
     }
-    SIDES.forEach((s, dir) => machine(dir ? `rail_stop_${s}` : 'rail_stop', 'Track stop', finish(STOP, dir), 'stop', { stop: dir }, { item: 'rail_stop', ...(dir ? {} : SHOWN), help: 'the wagon waits here and goes back', ...FLOOR, walls: [[0, 0, 0, 1, 0.5, 1]] }));
+    SIDES.forEach((s, dir) => machine(dir ? `rail_stop_${s}` : 'rail_stop', 'Track stop', finish(STOP, dir), 'stop', { stop: dir }, { item: 'rail_stop', ...(dir ? {} : SHOWN), help: 'the wagon turns back here, and everything falls off', ...FLOOR, walls: [[0, 0, 0, 1, 0.5, 1]] }));
     machine('wagon', 'Mining wagon', finish(WAGON, 0), 'wagon', { wagon: true }, { ...SHOWN, help: 'right click it with a block to load, with rails to ride' });
 
     for (const [name, { label, high, color }] of Object.entries(SPRINGS)) {
